@@ -77,6 +77,9 @@ export default withMermaid(
           { text: '⬇️ 下载', link: 'https://github.com/android-security-engineer/Vector-skills/releases' },
           { text: '💻 源代码', link: repo },
           { text: '🚀 部署文档', link: '/deployment/' },
+          { text: '📝 更新日志', link: '/about/changelog' },
+          { text: '🔐 安全披露', link: '/about/security-policy' },
+          { text: '🤝 贡献指南', link: '/about/contributing' },
           { text: '📖 关于本文档', link: '/about' },
           { text: '🧬 LSPlant 引擎', link: 'https://github.com/JingMatrix/LSPlant' }
         ]
@@ -105,6 +108,7 @@ export default withMermaid(
             { text: 'ART Hook 原理', link: '/guide/art-hook' },
             { text: '模块机制', link: '/guide/modules' },
             { text: '术语表', link: '/guide/glossary' },
+            { text: '⚖️ 与竞品对比', link: '/guide/comparison' },
             { text: '🎯 典型用例', link: '/guide/use-cases' }
           ]
         },
@@ -150,7 +154,9 @@ export default withMermaid(
             { text: '进程生命周期', link: '/architecture/lifecycle' },
             { text: 'Daemon 并发模型', link: '/architecture/concurrency' },
             { text: '内存 ClassLoader', link: '/architecture/loader' },
-            { text: '🏥 寄生管理器深入', link: '/architecture/manager-parasitic' }
+            { text: '🏥 寄生管理器深入', link: '/architecture/manager-parasitic' },
+            { text: '📋 清单文件格式', link: '/architecture/config-format' },
+            { text: '🛡️ 容错与降级', link: '/architecture/fault-tolerance' }
           ]
         },
         {
@@ -224,6 +230,9 @@ export default withMermaid(
             { text: '✂️ 动态取消 Hook', link: '/cookbook/handle-unhook' },
             { text: '📚 打包 native 库', link: '/cookbook/native-inline-lib' },
             { text: '🏛️ Hook system_server', link: '/cookbook/system-server-hook' },
+            { text: '🌀 Hook Lambda 与 MethodHandle', link: '/cookbook/hook-lambda-methodhandle' },
+            { text: '🗃️ Hook ContentProvider', link: '/cookbook/hook-content-provider' },
+            { text: '📦 运行时动态加载 DEX', link: '/cookbook/dynamic-dex-loading' },
             { text: '✅ 发布前自检清单', link: '/cookbook/repo-publish-checklist' }
           ]
         }
@@ -561,6 +570,18 @@ export default withMermaid(
             { text: '构建产物与缓存', link: '/deployment/artifacts' },
             { text: '🩺 部署排错', link: '/deployment/troubleshoot' },
             { text: '🎨 站点定制', link: '/deployment/customize' }
+          ]
+        }
+      ],
+      '/about/': [
+        {
+          text: '关于',
+          collapsed: false,
+          items: [
+            { text: '关于本文档', link: '/about' },
+            { text: '📝 更新日志', link: '/about/changelog' },
+            { text: '🔐 安全披露政策', link: '/about/security-policy' },
+            { text: '🤝 贡献指南', link: '/about/contributing' }
           ]
         }
       ]
