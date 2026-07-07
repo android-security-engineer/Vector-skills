@@ -51,7 +51,7 @@ flowchart LR
 
 ## 文档贡献
 
-文档站位于 `website/docs/`，基于 VitePress。详见 [部署 · 本地预览](../deployment/local) 与 [关于本文档](./..) 的「如何贡献文档」一节。
+文档站位于 `website/docs/`，基于 VitePress。详见 [部署 · 本地预览](../deployment/local) 与 [关于本文档](../about) 的「如何贡献文档」一节。
 
 ### 风格约定
 
@@ -93,4 +93,4 @@ flowchart LR
 
 ---
 
-- [← 更新日志](./changelog) · [🔐 安全披露](./security-policy) · [📖 关于本文档](./..) →
+- [← 更新日志](./changelog) · [🔐 安全披露](./security-policy) · [📖 关于本文档](../about) →

@@ -29,6 +29,8 @@ const mermaidConfig = {
 
 export default withMermaid(
   defineConfig({
+  // 排除内部计划/草稿目录，不作为文档站内容渲染
+  srcExclude: ['**/superpowers/**'],
   lang: 'zh-CN',
   title: 'Vector',
   description: '面向现代 Android 的高性能 ART Hook 框架',

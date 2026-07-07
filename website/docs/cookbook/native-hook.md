@@ -65,6 +65,84 @@ native Hook 的前提是找到目标函数地址。Vector 的 `ElfImage` 能解�
 
 native 模块可和 Java 模块在同一 APK 共存——同时声明 `assets/xposed_init` 和 `assets/native_init`。Java 部分 hook Java 方法，native 部分 hook native 函数，独立运作。
 
+## 完整工程骨架
+
+native 模块需一个可编译的 `.so` 工程。最小 `CMakeLists.txt`：
+
+```cmake
+cmake_minimum_required(VERSION 3.10)
+project(vector_native_demo)
+
+add_library(${LIBRARY_NAME} SHARED
+    src/main/cpp/native_init.cpp
+)
+
+# Android 日志库
+find_library(log-lib log)
+target_link_libraries(${LIBRARY_NAME} ${log-lib})
+```
+
+`native_init.cpp` 入口：
+
+```cpp
+#include <jni.h>
+#include <android/log.h>
+#include "dobby.h"
+
+#define LOG_TAG "VectorDemo"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+
+extern "C" [[gnu::visibility("default")]] void native_on_load(JNIEnv*) {
+    LOGI("native module loaded");
+    // 在此通过 Dobby 注册 inline hook
+    // void* target = DobbySymbolResolver("libtarget.so", "target_func");
+    // DobbyHook(target, (void*)replacement, (void**)&origin);
+}
+```
+
+## Dobby trampoline 机制简述
+
+```mermaid
+flowchart LR
+    A[原函数入口] --> B[Dobby 写入跳转指令]
+    B --> C[跳到 replacement]
+    D[replacement 调用 origin] --> E[执行原函数体副本]
+    E --> F[返回 replacement]
+```
+
+Dobby 通过在原函数入口写入跳转指令实现 inline hook，原函数体被重定位到 trampoline 供 `origin` 调用。
+
+## VectorNativeApi 能力表
+
+native 模块可通过框架桥接获得的能力（具体字段以 `native/` 源码为准，见 [native · HookBridge](../reference/classes/native/hook-bridge-cpp)）：
+
+| 能力 | 用途 |
+|------|------|
+| hook | 注册 inline hook |
+| unhook | 卸载 hook |
+| sym | 符号解析 |
+| deopt | 触发反优化 |
+
+## 并发注意
+
+- native hook 在多线程下**注册与调用可能交错**——注册阶段需确保目标函数未被并发调用，否则跳转写入瞬间可能读到半写入指令。
+- 卸载 hook 时若有线程正在 trampoline 内执行，需保证 trampoline 生命周期不早于所有在途调用。
+
+## 卸载 hook
+
+```cpp
+// 卸载已注册的 hook
+DobbyDestroy(target_addr);
+```
+
+> native 异常会**直接崩溃宿主进程**（无 Java 层 PROTECTIVE 兜底），system_server 中尤为危险，务必做好空指针与符号未找到检查。
+
+## 深入阅读
+
+- [native 模块（参考页）](../developer/native)
+- [native · inline hook 引擎](../reference/classes/native/inline-scope)
+- [external · Dobby inline hook](../reference/classes/external/dobby-inline)
+
 ## 参考
 
 - [Native 模块](../developer/native)
