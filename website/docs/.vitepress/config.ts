@@ -158,7 +158,11 @@ export default withMermaid(
             { text: '内存 ClassLoader', link: '/architecture/loader' },
             { text: '🏥 寄生管理器深入', link: '/architecture/manager-parasitic' },
             { text: '📋 清单文件格式', link: '/architecture/config-format' },
-            { text: '🛡️ 容错与降级', link: '/architecture/fault-tolerance' }
+            { text: '🛡️ 容错与降级', link: '/architecture/fault-tolerance' },
+            { text: '🗄️ 数据库 Schema', link: '/architecture/database-schema' },
+            { text: '👁️ Hidden API 桥接', link: '/architecture/hiddenapi-bridge' },
+            { text: '📦 仓库源协议', link: '/architecture/repo-protocol' },
+            { text: '✍️ 模块签名与校验', link: '/architecture/signing' }
           ]
         },
         {
@@ -235,6 +239,8 @@ export default withMermaid(
             { text: '🌀 Hook Lambda 与 MethodHandle', link: '/cookbook/hook-lambda-methodhandle' },
             { text: '🗃️ Hook ContentProvider', link: '/cookbook/hook-content-provider' },
             { text: '📦 运行时动态加载 DEX', link: '/cookbook/dynamic-dex-loading' },
+            { text: '📻 Hook 动态广播接收器', link: '/cookbook/hook-broadcast-receiver' },
+            { text: '🌐 Hook OkHttp 网络栈', link: '/cookbook/network-hook-okhttp' },
             { text: '✅ 发布前自检清单', link: '/cookbook/repo-publish-checklist' }
           ]
         }
