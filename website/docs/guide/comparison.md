@@ -65,6 +65,35 @@ quadrantChart
 
 Vector 由 LSPosed 生态演进而来，正式更名并模块化。Vector 2.0 定位为 **libxposed API 100 时代的最终实现**，构建自 API 101 跳变更前的 commit。模块兼容性方面，Vector 复用 LSPosed/Xposed 模块生态，迁移成本见 [从 LSPosed 迁移](../developer/migration)。
 
+## 性能量级对比
+
+| 方案 | 单次 Hook 调用开销 | 机制原因 |
+|------|------------------|---------|
+| Vector / LSPosed | ~ns 级 | ART 方法级直接跳转 |
+| EdXposed | ~ns 级 | 同为 ART 方法级 |
+| Frida | ~µs 级 | JS 桥接 + QuickJS/V8 上下文切换 |
+
+> 数值为机制推导的量级，非实测 benchmark。Vector 通过 dex2oat 劫持避免内联干扰，见 [dex2oat 编译劫持](../architecture/dex2oat)。
+
+## 模块迁移成本
+
+| 迁移路径 | 成本 | 说明 |
+|---------|------|------|
+| LSPosed → Vector | 低 | API 兼容，数据库自动迁移 |
+| Xposed → Vector | 中 | legacy API 兼容，部分 API 需适配 |
+| Frida → Vector | 高 | 脚本→常驻模块，重写 |
+
+## API 差异速查
+
+| 能力 | legacy `XposedBridge` | libxposed API 100 |
+|------|----------------------|-------------------|
+| Hook 方法 | `findAndHookMethod` | `hookMethod` |
+| 回调对象 | `XC_MethodHook` | `MethodHooker` |
+| 静态初始化器 | ❌ | ✅ |
+| 构造函数 Hook | 部分 | ✅ |
+
+详见 [API 对照表](../developer/api-comparison)。
+
 ## 深入阅读
 
 - [ART Hook 原理](./art-hook) — 理解 Vector 的底层机制

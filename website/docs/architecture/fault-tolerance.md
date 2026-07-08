@@ -81,6 +81,43 @@ flowchart LR
 
 详见 [native · 反优化跳板](../reference/classes/native/deopt-trampoline) 与 [xposed · VectorDeopter](../reference/classes/xposed/vector-deopter)。
 
+## 日志关键字速查
+
+排查降级问题时，按子系统 grep 对应 TAG：
+
+| 子系统 | 日志 TAG / 关键字 | 含义 |
+|--------|------------------|------|
+| 数据库 | `VectorDatabase` | 迁移/升级失败 |
+| 模块加载 | `VectorModuleManager` | 模块加载异常 |
+| 符号解析 | `ElfSymbolCache` / `SymbolResolver` | native 符号未找到 |
+| system_server | `SystemServerHookers` | 注入/重注入 |
+| IPC | `VectorServiceClient` | binder 通信失败 |
+
+## 排查命令
+
+```bash
+# 确认 late injection 是否生效
+adb logcat | grep -iE "NeoZygisk|late.injection"
+
+# 确认 daemon 数据库迁移结果
+adb logcat -s VectorDatabase
+
+# 确认某模块是否被隔离
+adb logcat | grep VectorModuleManager | grep -i exception
+```
+
+## 模块隔离的常见异常
+
+| 异常 | 含义 | 处置 |
+|------|------|------|
+| `ClassNotFoundException` | 模块入口类找不到 | 检查 `xposed_init`/`java_init.list` |
+| `NoSuchMethodError` | API 类同源校验失败 | 模块用了自带 API 类，改用框架注入的 |
+| `IncompatibleClassChangeError` | 模块与框架类版本不匹配 | 重新编译模块对齐当前 API |
+
+## Hook 注册回退的触发条件
+
+"ArtMethod 不可写"具体指：方法已被 AOT 编译为 quick code（`entry_point_from_quick_compiled_code` 指向编译产物），直接改 ArtMethod 入口会被 quick code 覆盖。此时触发 deopt，强制方法回到解释执行，再注册 Hook。见 [ART Hook 原理](../guide/art-hook)。
+
 ## 构建容忍
 
 文档站构建使用 `ignoreDeadLinks: false` 严格模式——**任何死链都会导致构建失败**。这是文档质量的兜底，参见 [贡献指南](../about/contributing) 的构建验证一节。
