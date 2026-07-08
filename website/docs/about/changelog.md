@@ -39,6 +39,30 @@ timeline
 
 Vector 源自 LSPosed 生态的演进分支。本文档站聚焦当前 `android-security-engineer/Vector-skills` 仓库的可构建状态，历史版本细节请参考 [GitHub Releases](https://github.com/android-security-engineer/Vector-skills/releases)。
 
+## 版本兼容矩阵
+
+| Vector | Android | API level | Zygisk 实现 |
+|--------|---------|-----------|-----------|
+| 2.0 | 8.1 – 17 Beta | 27 – 36 | Magisk 内置 / NeoZygisk / ReZygisk |
+
+详细兼容性见 [兼容性矩阵](../guide/compatibility)。
+
+## 从 LSPosed 迁移
+
+Vector 2.0 内置 LSPosed→Vector 数据库自动迁移（见 [数据库 Schema](../architecture/database-schema) 的 onDowngrade 逻辑）：
+
+- 检测到 LSPosed 数据库（v101+）时，自动备份并迁移模块、作用域、配置。
+- 三步搬运：modules（合并状态）、scope（重映射 mid）、configs（字段重命名）。
+- 迁移失败自动回退到干净状态，不阻塞启动。
+
+API 层面，Vector 复用 LSPosed/Xposed 模块生态，迁移成本见 [从 LSPosed 迁移](../developer/migration)。
+
+## 已知问题
+
+- 部分 OEM ROM（MIUI/ColorOS）下 late injection 可能失效 → 见 [故障排查](../guide/troubleshooting)。
+- Android 10 上 dex2oat hook 需 `memfd_create` 绕过命名空间限制（2.0 已修复）。
+- API 101 迁移尚未完成，2.0 仍为 API 100 时代实现。
+
 ## 后续路线
 
 项目持续内部重构中，目标是向 libxposed API 101 迁移。具体计划见 [贡献指南 · 路线图](./contributing)（待补）与各架构文档。
