@@ -96,3 +96,27 @@ graph TD
 - [兼容性矩阵](./compatibility) — 支持的设备组合
 - [常见问题 FAQ](./faq) — 高频疑问
 - [典型用例](./use-cases) — Vector 适合做什么
+
+## 最小可复现验证模块
+
+环境装好后，用这个最小模块 30 秒确认 Hook 链路通了：
+
+```java
+// 模块入口（legacy）
+public class VerifyHook implements IXposedHookLoadPackage {
+    @Override
+    public void handleLoadPackage(LoadPackageParam lpparam) {
+        XposedBridge.log("Vector hook active in: " + lpparam.packageName);
+    }
+}
+```
+
+`assets/xposed_init` 写入入口类全限定名，作用域勾选任意一个应用，重启该应用后 `adb logcat | grep XposedBridge` 应看到 `Vector hook active in: <包名>`。
+
+```mermaid
+flowchart LR
+    A[装模块] --> B[勾作用域]
+    B --> C[重启目标应用]
+    C --> D[logcat 看到激活日志]
+    D --> E[环境验证通过 ✅]
+```

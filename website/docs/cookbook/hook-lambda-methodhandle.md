@@ -69,6 +69,25 @@ flowchart LR
 | MethodHandle 签名多态 | `findAndHookMethod` 找不到 | Hook 构造点或子类 |
 | lambda 捕获外部变量 | 改后行为异常 | 注意闭包捕获的 final 变量 |
 
+## Kotlin coroutine suspend lambda 的特殊性
+
+suspend 函数编译后会附加一个 `Continuation` 参数，其 lambda 形态与普通 lambda 不同：
+
+- suspend lambda 的 `invoke` 签名多一个 `Continuation` 参数。
+- 状态机由编译器生成，不是单一方法，难以直接 Hook。
+- 对策：Hook suspend 函数本身（按 `Continuation` 参数类型匹配），而非其内部 lambda。
+
+## MethodHandle Hook 思路
+
+`MethodHandle.invoke/invokeExact` 因签名多态无法用 `findAndHookMethod` 匹配。可行思路：
+
+- Hook `MethodHandle` 的具体子类（如 `DirectMethodHandle`）的构造点。
+- 或在 native 层 Hook `MethodHandle` 的 invoke native 实现（见 [native 函数 Hook](./native-hook)）。
+
+## dex2oat 对 lambda 的影响
+
+Vector 通过 dex2oat 劫持避免目标方法被内联优化，从而保证 lambda 委托的具名方法可被 Hook。若目标被 AOT 内联，Hook 可能失效——此时触发 deopt 回退。见 [dex2oat 编译劫持](../architecture/dex2oat)。
+
 ## 深入阅读
 
 - [Hook API](../developer/hook-api) — 基础 Hook 用法

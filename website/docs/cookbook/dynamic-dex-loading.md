@@ -62,6 +62,53 @@ DexClassLoader loader = new DexClassLoader(
 - 不要从可被第三方写入的路径加载（防篡改）。
 - 与 [安全与责任](../guide/safety) 的合法使用边界一致。
 
+## 完整可运行示例
+
+```java
+// 1. 获取 DEX 字节（例如从模块 assets 读取）
+byte[] dexBytes = readAsset("dynamic.dex");
+
+// 2. 内存加载
+ByteBuffer buf = ByteBuffer.wrap(dexBytes);
+ClassLoader loader = new InMemoryDexClassLoader(
+    new ByteBuffer[]{ buf }, lpparam.classLoader);
+
+// 3. 反射调用
+Class<?> runner = loader.loadClass("com.example.dynamic.Runner");
+runner.getMethod("run").invoke(runner.newInstance());
+```
+
+## Hidden API 限制的表现
+
+调用内存 DEX 中访问 hidden API 的方法时，可能抛 `NoSuchMethodError` 但方法实际存在。判定与绕过：
+
+- 现象：`getDeclaredMethod("xxx")` 抛异常，但 `getDeclaredMethods()` 列表里有。
+- 原因：Android hidden API 限制策略拦截了访问。
+- 对策：通过 `HiddenApiBridge` 桥接（见 [Hidden API 桥接](../architecture/hiddenapi-bridge)）。
+
+## DEX 完整性校验
+
+加载前校验 DEX 哈希，防篡改：
+
+```java
+MessageDigest md = MessageDigest.getInstance("SHA-256");
+byte[] hash = md.digest(dexBytes);
+if (!Arrays.equals(hash, EXPECTED_HASH)) {
+    throw new SecurityException("DEX tampered");
+}
+```
+
+## 与模块 ClassLoader 的关系
+
+动态加载的类能否被 Hook 取决于父加载器。用 `lpparam.classLoader` 作父，框架类可见；用独立 ClassLoader，跨模块不可见。流程：
+
+```mermaid
+flowchart TD
+    A[动态类] --> B{父加载器是宿主?}
+    B -- 是 --> C[框架类可见，可 Hook]
+    B -- 否 --> D[隔离，跨模块不可见]
+```
+
 ## 深入阅读
 
 - [内存 ClassLoader](../architecture/loader) — 框架自身的 ClassLoader 机制

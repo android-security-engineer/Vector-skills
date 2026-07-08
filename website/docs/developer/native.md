@@ -74,3 +74,30 @@ native 模块可以和 Java 模块在同一个 APK 里共存——同时声明 `
 - [Native Hook wiki (LSPosed)](https://github.com/LSPosed/LSPosed/wiki/Native-Hook)
 - [Dobby inline hooking](https://github.com/JingMatrix/Dobby)
 - [native_api.h 头文件](https://github.com/android-security-engineer/Vector-skills/blob/master/native/include/core/native_api.h)
+
+## native_api 速查
+
+native 模块通过框架桥接获得的能力（见 [`native/include/`](https://github.com/android-security-engineer/Vector-skills/blob/master/native)）：
+
+| 能力 | 用途 | 备注 |
+|------|------|------|
+| inline hook | 注册 native 函数跳转 | Dobby 实现 |
+| unhook | 卸载 hook | `DobbyDestroy` |
+| 符号解析 | 按库名+符号名找地址 | `DobbySymbolResolver` |
+| deopt | 触发 ART 方法反优化 | 配合 Java 层 Hook |
+
+## Dobby API 速查
+
+| 函数 | 签名 | 用途 |
+|------|------|------|
+| `DobbyHook` | `int DobbyHook(void* target, void* replacement, void** origin)` | 注册 inline hook |
+| `DobbyDestroy` | `int DobbyDestroy(void* target)` | 卸载 hook |
+| `DobbySymbolResolver` | `void* DobbySymbolResolver(const char* lib, const char* sym)` | 符号解析 |
+
+## 构建配置要点
+
+- `CMakeLists` 链接日志库：`find_library(log-lib log)`。
+- `assets/native_init` 声明库裸名（无 `lib` 前缀与 `.so` 后缀）。
+- 入口函数用 `[[gnu::visibility("default")]]` 导出。
+
+> 可运行示例与工程骨架见 [native 函数 Hook 配方](../cookbook/native-hook)。
