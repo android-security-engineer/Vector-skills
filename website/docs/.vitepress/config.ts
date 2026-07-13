@@ -70,7 +70,9 @@ export default withMermaid(
           { text: '🧱 模块总览', link: '/reference/modules/' },
           { text: '🗂️ 类与文件', link: '/reference/classes/' },
           { text: '📡 AIDL 接口', link: '/reference/aidl/' },
-          { text: '👁️ Hidden API', link: '/reference/hiddenapi/' }
+          { text: '👁️ Hidden API', link: '/reference/hiddenapi/' },
+          { text: '🤖 CLI 命令参考', link: '/reference/cli/' },
+          { text: '🤖 AI Agent 对接', link: '/guide/ai-agent-integration' }
         ]
       },
       {
@@ -111,7 +113,8 @@ export default withMermaid(
             { text: '模块机制', link: '/guide/modules' },
             { text: '术语表', link: '/guide/glossary' },
             { text: '⚖️ 与竞品对比', link: '/guide/comparison' },
-            { text: '🎯 典型用例', link: '/guide/use-cases' }
+            { text: '🎯 典型用例', link: '/guide/use-cases' },
+            { text: '🤖 AI Agent 对接', link: '/guide/ai-agent-integration' }
           ]
         },
         {
@@ -516,6 +519,21 @@ export default withMermaid(
                 { text: '反优化跳板', link: '/reference/classes/native/deopt-trampoline' }
               ]
             }
+          ]
+        }
+      ],
+      '/reference/cli/': [
+        {
+          text: 'vector-cli 命令参考',
+          collapsed: false,
+          items: [
+            { text: '索引', link: '/reference/cli/' },
+            { text: 'status 状态', link: '/reference/cli/status' },
+            { text: 'modules 模块', link: '/reference/cli/modules' },
+            { text: 'scope 作用域', link: '/reference/cli/scope' },
+            { text: 'config 配置', link: '/reference/cli/config' },
+            { text: 'db 数据库', link: '/reference/cli/database' },
+            { text: 'log 日志', link: '/reference/cli/log' }
           ]
         }
       ],
