@@ -18,6 +18,10 @@
 | [`InjectedModuleService`](#injectedmoduleservice) | `ILSPInjectedModuleService` 实现，注入态模块的偏好/文件服务 |
 | [`CliHandler`](#clihandler) | CLI 命令执行器，处理 status/modules/scope/config/db/log |
 
+::: tip CLI 安全模型
+`CliSocketServer` 在 accept 连接后，先读取并校验 128-bit token（`BuildConfig.CLI_TOKEN_MSB`/`LSB`），不匹配立即 `socket.close()` 返回。该 token 由 `daemon/build.gradle.kts` 在构建期 `UUID.randomUUID()` 生成，注入 daemon 与 `vector-cli` 共用同一份 BuildConfig，**外部进程无法读取**。因此 PC 侧 / 云端 Agent 只能经 `adb shell vector-cli` 间接调用，不能直连 socket。详见 [vector-cli 命令参考](../cli/)。
+:::
+
 ### 事务码常量
 
 ```kotlin
