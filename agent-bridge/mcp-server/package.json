@@ -1,0 +1,25 @@
+{
+  "name": "vector-mcp-server",
+  "version": "0.1.0",
+  "description": "MCP server bridging AI agents to the Vector framework via vector-cli over adb",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "vector-mcp-server": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0",
+    "zod-to-json-schema": "^3.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0",
+    "@types/node": "^22.0.0"
+  }
+}
