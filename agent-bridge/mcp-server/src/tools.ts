@@ -145,6 +145,27 @@ const LogClearTool: ToolDef = {
   },
 };
 
+const LogCatTool: ToolDef = {
+  name: "vector_log_cat",
+  description:
+    "一次性拉取 Vector 框架日志文本。verbose=true 读 verbose 日志而非模块日志。注意：log cat 走文件描述符附带传输，stdout 是日志原文而非 JSON，故本工具直接返回原始文本，不经过 JSON 解析。",
+  schema: z
+    .object({ verbose: z.boolean().optional() })
+    .strict() as unknown as z.ZodType<Record<string, unknown>>,
+  run: async (args) => {
+    // log cat 的 action 是 "stream" + follow=false，CLI 经 FD 附带把日志原文打到 stdout。
+    // 因此不能复用 runCli（runCli 会 JSON.parse 失败），直接读 runner 原始 stdout。
+    const cliArgs = ["log", "cat"];
+    if (args.verbose) cliArgs.push("--verbose");
+    const stdout = await globalRunner.run(cliArgs);
+    // 返回结构化对象，便于 Agent 判断是否为空并按行分析。
+    return {
+      lines: stdout.trim().split("\n").filter((l) => l.length > 0),
+      raw: stdout,
+    };
+  },
+};
+
 const ALL_TOOLS: ToolDef[] = [
   StatusTool,
   ModulesListTool,
@@ -153,6 +174,7 @@ const ALL_TOOLS: ToolDef[] = [
   ScopeModifyTool,
   ConfigTool,
   LogClearTool,
+  LogCatTool,
 ];
 
 /** 注册工具到 MCP server：响应 ListTools 与 CallTool。 */

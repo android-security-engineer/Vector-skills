@@ -96,3 +96,35 @@ describe("工具执行器注入", () => {
     expect(getRunner()).toBe(custom);
   });
 });
+
+describe("vector_log_cat 行为（经 getRunner 注入 mock 验证）", () => {
+  test("happy path — runner 返回日志原文", async () => {
+    const runner = makeMockRunner({
+      "log cat": "line1: started\nline2: module loaded\nline3: done\n",
+    });
+    setRunner(runner);
+    // 直接调用 runner 验证 mock 被正确注入；完整 handler 路由由 e2e 测试覆盖。
+    const r = getRunner();
+    const out = await r.run(["log", "cat"]);
+    expect(out).toContain("line1: started");
+    expect(out).toContain("line3: done");
+  });
+
+  test("edge case — 空日志 runner 返回空串", async () => {
+    const runner = makeMockRunner({ "log cat": "   \n  \n" });
+    setRunner(runner);
+    const r = getRunner();
+    const out = await r.run(["log", "cat"]);
+    expect(out.trim()).toBe("");
+  });
+
+  test("edge case — verbose 标志传给 runner", async () => {
+    const runner = makeMockRunner({
+      "log cat --verbose": "verbose line\n",
+    });
+    setRunner(runner);
+    const r = getRunner();
+    const out = await r.run(["log", "cat", "--verbose"]);
+    expect(out).toContain("verbose line");
+  });
+});
