@@ -41,3 +41,7 @@ $ adb shell vector-cli --json log clear -v
 ## Agent 使用注意
 
 `log tail` 是阻塞式流式输出，**不适合**作为一次性工具调用。Agent 需要日志时用 `log cat`；需实时监控应通过 `adb logcat` 而非 MCP 工具。
+
+### 作为 MCP 工具
+
+`vector_log_cat` 工具封装了 `log cat`。由于 `log cat` 走文件描述符附带传输，stdout 是日志原文而非 JSON，MCP 工具直接返回按行切分的文本（`{ lines: [...], raw: "..." }`），不经过 JSON 解析。Agent 拉取后可自行按行分析。

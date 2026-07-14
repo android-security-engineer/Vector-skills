@@ -20,20 +20,36 @@ agent-bridge/
 2. **工具 = CLI 子命令**：每条 CLI 子命令包装成一个 MCP tool，参数用 zod 校验。
 3. **可测试**：`CommandRunner` 接口可注入 mock，测试不依赖真机或 adb。
 
+## 安装与运行
+
+```bash
+cd mcp-server
+npm install
+npm run build      # 产出 dist/index.js
+node dist/index.js # 以 stdio 传输启动（供 MCP 客户端拉起）
+```
+
+### 配置（环境变量）
+
+| 变量 | 默认 | 说明 |
+| :--- | :--- | :--- |
+| `VECTOR_ADB_PATH` | `adb` | adb 二进制路径 |
+| `VECTOR_DEVICE_SERIAL` | 空 | 设备序列号，多设备必填 |
+| `VECTOR_CLI_PATH` | `vector-cli` | 设备端 CLI 路径 |
+
 ## 开发
 
 ```bash
 cd mcp-server
 npm install
 npm run build
-npm test
+npm test            # 单元 + e2e，共 20 用例，不依赖真机
 ```
 
 ## 扩展点
 
-- 多设备支持：给 `AdbCliRunner` 传 `serial`，工具 schema 增加 `device` 参数。
 - 新增工具：在 `tools.ts` 加一个 `ToolDef` 并放入 `ALL_TOOLS`。
-- 暴露更多 CLI 能力：当前仅暴露只读 + 常见管理操作，未暴露 `db backup/restore/reset` 与 `log cat/tail`（破坏性或流式，需 Agent 显式确认场景）。
+- 暴露更多 CLI 能力：当前已暴露 status/modules/scope/config/log(cat+clear) 共 8 个工具；未暴露 `db backup/restore/reset`（破坏性，需 Agent 显式确认场景）。
 
 ## 相关文档
 
