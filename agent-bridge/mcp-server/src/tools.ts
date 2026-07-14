@@ -23,6 +23,14 @@ export function getRunner(): CommandRunner {
   return globalRunner;
 }
 
+/**
+ * 用给定执行器初始化全局 runner。生产入口（index.ts）调用一次；
+ * 必须在 registerVectorTools 之前调用，确保工具拿到的 runner 已配置好。
+ */
+export function initRunner(runner: CommandRunner): void {
+  globalRunner = runner;
+}
+
 /** 工具定义：name + 描述 + 输入 schema + 执行函数。 */
 interface ToolDef {
   name: string;

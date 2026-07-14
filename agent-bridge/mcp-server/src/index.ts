@@ -1,14 +1,21 @@
 #!/usr/bin/env node
 // MCP Server 入口：以 stdio 传输启动，注册 Vector CLI 工具。
 // Agent（如 Claude Code / Claude Desktop）通过 stdio 与本进程通信。
+// 支持环境变量配置 adb 路径与设备序列号（多设备场景）。
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { registerVectorTools } from "./tools.js";
+import { registerVectorTools, initRunner } from "./tools.js";
+import { AdbCliRunner } from "./vector-cli.js";
+import { loadConfig } from "./config.js";
 
 async function main(): Promise<void> {
+  // 先用环境变量配置初始化全局 runner，再注册工具。
+  const config = loadConfig();
+  initRunner(new AdbCliRunner(config.adbPath, config.serial, config.cliPath));
+
   const server = new Server(
-    { name: "vector-mcp-server", version: "0.1.0" },
+    { name: "vector-mcp-server", version: "0.2.0" },
     { capabilities: { tools: {} } }
   );
 
