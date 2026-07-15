@@ -112,3 +112,15 @@ jobs:
           name: symbols
           path: build/symbols
 
+      - name: Publish zygisk release to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/') && success()
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            zygisk/release/Vector-v*-Release.zip
+            zygisk/release/Vector-v*-Debug.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
