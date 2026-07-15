@@ -1,0 +1,53 @@
+name: MCP Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "mcp-v*"
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agent-bridge/mcp-server
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: agent-bridge/mcp-server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Pack
+        run: bash scripts/pack.sh
+
+      - name: Upload build artifact (for PR / non-tag runs)
+        uses: actions/upload-artifact@v6
+        with:
+          name: vector-mcp-server-tgz
+          path: agent-bridge/mcp-server/vector-mcp-server-*.tgz
+
+      - name: Publish tgz to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') && success()
+        uses: softprops/action-gh-release@v2
+        with:
+          files: agent-bridge/mcp-server/vector-mcp-server-*.tgz
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
