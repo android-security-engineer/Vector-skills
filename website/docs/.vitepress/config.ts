@@ -101,6 +101,7 @@ export default withMermaid(
             { text: '它能解决什么', link: '/guide/why' },
             { text: '🧩 核心概念串讲', link: '/guide/concepts' },
             { text: '安装', link: '/guide/install' },
+            { text: '📦 安装路径选择', link: '/guide/install-paths' },
             { text: '兼容性矩阵', link: '/guide/compatibility' },
             { text: '🛡️ 安全与责任', link: '/guide/safety' }
           ]
