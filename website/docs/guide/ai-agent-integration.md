@@ -47,6 +47,18 @@ MCP Server 本机运行，通过 `adb` 操作已连接的设备。它**不**直�
 
 ## 安装 MCP Server
 
+两种方式，详见 [安装路径选择](./install-paths)。
+
+### 方式一：下载预构建包（推荐 Agent 使用）
+
+```bash
+# 从 https://github.com/android-security-engineer/Vector-skills/releases 下载 tgz
+npm install -g vector-mcp-server-0.1.0.tgz
+# 直接得到可执行命令，无需编译
+```
+
+### 方式二：源码编译
+
 ```bash
 cd agent-bridge/mcp-server
 npm install

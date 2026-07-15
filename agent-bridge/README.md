@@ -22,12 +22,27 @@ agent-bridge/
 
 ## 安装与运行
 
+### 方式一：下载预构建包（推荐）
+
+从 [Releases](https://github.com/android-security-engineer/Vector-skills/releases) 下载 `vector-mcp-server-<version>.tgz`，全局安装：
+
+```bash
+npm install -g vector-mcp-server-0.1.0.tgz
+vector-mcp-server   # 启动 stdio 传输，供 MCP 客户端拉起
+```
+
+npm 自动解析依赖，无需手动编译。
+
+### 方式二：源码编译
+
 ```bash
 cd mcp-server
 npm install
 npm run build      # 产出 dist/index.js
-node dist/index.js # 以 stdio 传输启动（供 MCP 客户端拉起）
+node dist/index.js # 以 stdio 传输启动
 ```
+
+本地打包成 tgz（与 Release 同款）：`npm run pack:local`，产出 `vector-mcp-server-<version>.tgz`。
 
 ### 配置（环境变量）
 
