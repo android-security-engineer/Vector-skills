@@ -81,7 +81,7 @@ If you encounter issues or wish to help improve the project, please refer to the
 Vector supports both legacy and modern hooking standards to ensure broad module compatibility.
 
 *   [Legacy Xposed API](https://api.xposed.info/)
-*   [Modern libxposed API](https://libxposed.github.io/api/)
+*   [Modern libxposed API](https://github.com/JingMatrix/libxposed-api)
 *   [Xposed Module Repository](https://github.com/Xposed-Modules-Repo)
 
 > [!NOTE]
@@ -101,6 +101,7 @@ This project is made possible by the following open-source contributions:
 *   [XposedBridge](https://github.com/rovo89/XposedBridge): The standard Xposed APIs.
 *   [Dobby](https://github.com/JingMatrix/Dobby): Inline hooking implementation.
 *   [LSPosed](https://github.com/LSPosed/LSPosed): Upstream source.
+*   [EdXposed](https://github.com/ElderDrivers/EdXposed): Upstream source, before LSPosed.
 *   [xz-embedded](https://github.com/tukaani-project/xz-embedded): Library decompression utilities.
 
 <details>

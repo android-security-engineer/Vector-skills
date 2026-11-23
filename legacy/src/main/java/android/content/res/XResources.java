@@ -33,10 +33,10 @@ import androidx.annotation.RequiresApi;
 import org.xmlpull.v1.XmlPullParser;
 
 import java.io.File;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicIntegerArray;
 
 import de.robv.android.xposed.IXposedHookZygoteInit;
 import de.robv.android.xposed.XC_MethodHook;
@@ -66,16 +66,26 @@ public class XResources extends XResourcesSuperClass {
 	// TT is the type of the resource;
 	// NNNN is the name of the resource in that type.
 	// For applications resources, PP is always 0x7f.
-	private static final byte[] sSystemReplacementsCache = new byte[256]; // bitmask: 0x000700ff => 2048 bit => 256 bytes
-	private byte[] mReplacementsCache; // bitmask: 0x0007007f => 1024 bit => 128 bytes
-	private static final HashMap<String, byte[]> sReplacementsCacheMap = new HashMap<>();
+	//
+	// Which ids are worth a lookup, one bit each, a bit standing for several ids. Ints rather than
+	// bytes because an AtomicIntegerArray element is read with a volatile load: the thread that
+	// registers a replacement is rarely the thread that reads the resource, and a plain array read
+	// is free to miss the other thread's write for as long as it likes, which here means serving
+	// the original resource for as long as it likes. The per-directory one is final so that the
+	// array is in place for every thread that can see the object at all.
+	private static final AtomicIntegerArray sSystemReplacementsCache = new AtomicIntegerArray(64); // 0x000700ff => 2048 bits
+	private final AtomicIntegerArray mReplacementsCache; // 0x0007007f => 1024 bits
+	private static final HashMap<String, AtomicIntegerArray> sReplacementsCacheMap = new HashMap<>();
 	private static final SparseArray<ColorStateList> sColorStateListCache = new SparseArray<>(0);
 
 	private static final SparseArray<HashMap<String, CopyOnWriteSortedSet<XC_LayoutInflated>>> sLayoutCallbacks = new SparseArray<>();
 	private static final WeakHashMap<XmlResourceParser, XMLInstanceDetails> sXmlInstanceDetails = new WeakHashMap<>();
+	// The XML blocks whose native tree has already had its module IDs rewritten. See [rewriteXmlReferences].
+	private static final WeakHashMap<Object, Boolean> sRewrittenXmlBlocks = new WeakHashMap<>();
 
 	private static final String EXTRA_XML_INSTANCE_DETAILS = "xmlInstanceDetails";
-	private static final ThreadLocal<LinkedList<MethodHookParam>> sIncludedLayouts = ThreadLocal.withInitial(() -> new LinkedList<>());
+	// No lambda, and no anonymous ThreadLocal either. See the note above [includedLayouts].
+	private static final ThreadLocal<LinkedList<MethodHookParam>> sIncludedLayouts = new ThreadLocal<>();
 
 	private static final HashMap<String, Long> sResDirLastModified = new HashMap<>();
 	private static final HashMap<String, String> sResDirPackageNames = new HashMap<>();
@@ -90,11 +100,54 @@ public class XResources extends XResourcesSuperClass {
 		this.mResDir = resDir;
 		this.mPackageName = getPackageName(resDir);
 
+		AtomicIntegerArray cache = null;
 		if (resDir != null) {
 			synchronized (sReplacementsCacheMap) {
-				mReplacementsCache = sReplacementsCacheMap.computeIfAbsent(resDir, k -> new byte[128]);
+				// Not computeIfAbsent: its mapping function would be a lambda, which this class may
+				// not create. See the note above [includedLayouts]. Under this lock the two spellings
+				// describe the same operation.
+				cache = sReplacementsCacheMap.get(resDir);
+				if (cache == null) {
+					cache = new AtomicIntegerArray(32);
+					sReplacementsCacheMap.put(resDir, cache);
+				}
 			}
 		}
+		mReplacementsCache = cache;
+	}
+
+	/**
+	 * The thread's stack of `LayoutInflater.parseInclude` calls, created on first use.
+	 *
+	 * Written the long way on purpose. `ThreadLocal.withInitial(() -> ...)`, and an anonymous
+	 * `ThreadLocal` overriding `initialValue`, would each add a class that names `XResources`, and
+	 * this class may not be named by classes it does not control.
+	 *
+	 * The reason is its super class. {@link xposed.dummy.XResourcesSuperClass} is in no dex; it is
+	 * generated at runtime, because it has to inherit from whichever `Resources` subclass the
+	 * platform actually provides. A type whose super class does not yet exist cannot be resolved,
+	 * and a resolution failure is remembered: the runtime marks the class erroneous and re-throws
+	 * for every later attempt. So the fragility is not local. It travels along references — anything
+	 * naming `XResources` is unusable in the same window, and stays unusable afterwards.
+	 *
+	 * A whole-program optimiser extends that reach in a way the source cannot show. Each lambda
+	 * becomes a class of its own, and classes of the same shape are then merged, so two lambdas
+	 * written in unrelated files can end up as one class. A lambda here is therefore not a private
+	 * detail of this file: it is a reference to `XResources` placed inside a class that arbitrary
+	 * code may instantiate, and every such instantiation inherits the window above.
+	 *
+	 * Keep rules cannot express this — they govern names and members, not which classes an optimiser
+	 * invents. So the rule is stated here, next to what it protects, and checked where it is really
+	 * decided: `checkXResourcesIsolationRelease` reads the optimised dex and fails the build if any
+	 * class outside resource hooking has come to name one of these types.
+	 */
+	private static LinkedList<MethodHookParam> includedLayouts() {
+		LinkedList<MethodHookParam> layouts = sIncludedLayouts.get();
+		if (layouts == null) {
+			layouts = new LinkedList<>();
+			sIncludedLayouts.set(layouts);
+		}
+		return layouts;
 	}
 
 	/** Dummy, will never be called (objects are transferred to this class only). */
@@ -124,7 +177,7 @@ public class XResources extends XResourcesSuperClass {
 			for (int i = 0; i < sReplacements.size(); i++) {
 				sReplacements.valueAt(i).remove(mResDir);
 			}
-			Arrays.fill(mReplacementsCache, (byte) 0);
+			clearCacheBits(mReplacementsCache);
 			return true;
 		}
 	}
@@ -220,12 +273,12 @@ public class XResources extends XResourcesSuperClass {
 		final XC_MethodHook parseIncludeHook = new XC_MethodHook() {
 			@Override
 			protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-				sIncludedLayouts.get().push(param);
+				includedLayouts().push(param);
 			}
 
 			@Override
 			protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-				sIncludedLayouts.get().pop();
+				includedLayouts().pop();
 
 				if (param.hasThrowable())
 					return;
@@ -285,8 +338,8 @@ public class XResources extends XResourcesSuperClass {
 		return new ResourceNames(
 				id,
 				getResourcePackageName(id),
-				getResourceTypeName(id),
-				getResourceEntryName(id));
+				getResourceEntryName(id),
+				getResourceTypeName(id));
 	}
 
 	private static ResourceNames getSystemResourceNames(int id) {
@@ -294,8 +347,8 @@ public class XResources extends XResourcesSuperClass {
 		return new ResourceNames(
 				id,
 				sysRes.getResourcePackageName(id),
-				sysRes.getResourceTypeName(id),
-				sysRes.getResourceEntryName(id));
+				sysRes.getResourceEntryName(id),
+				sysRes.getResourceTypeName(id));
 	}
 
 	private static void putResourceNames(String resDir, ResourceNames resNames) {
@@ -560,19 +613,6 @@ public class XResources extends XResourcesSuperClass {
 		if (replacement instanceof Drawable)
 			throw new IllegalArgumentException("Drawable replacements are deprecated since Xposed 2.1. Use DrawableLoader instead.");
 
-		// Cache that we have a replacement for this ID, false positives are accepted to save memory.
-		if (id < 0x7f000000) {
-			int cacheKey = (id & 0x00070000) >> 11 | (id & 0xf8) >> 3;
-			synchronized (sSystemReplacementsCache) {
-				sSystemReplacementsCache[cacheKey] |= 1 << (id & 7);
-			}
-		} else {
-			int cacheKey = (id & 0x00070000) >> 12 | (id & 0x78) >> 3;
-			synchronized (res.mReplacementsCache) {
-				res.mReplacementsCache[cacheKey] |= 1 << (id & 7);
-			}
-		}
-
 		synchronized (sReplacements) {
 			HashMap<String, Object> inner = sReplacements.get(id);
 			if (inner == null) {
@@ -580,7 +620,51 @@ public class XResources extends XResourcesSuperClass {
 				sReplacements.put(id, inner);
 			}
 			inner.put(resDir, replacement);
+
+			// Under the same lock as the row, because isFirstLoad drops a directory's rows and
+			// clears its bits while holding it: a bit set outside the lock can be cleared while
+			// the row it stands for is written, and the replacement then answers nothing, for good.
+			// False positives are accepted to save memory, false negatives are not survivable.
+			if (id < 0x7f000000)
+				setCacheBit(sSystemReplacementsCache, systemCacheBit(id));
+			else
+				setCacheBit(res.mReplacementsCache, appCacheBit(id));
 		}
+	}
+
+	/** The cache bit standing for a framework id, that is {@code 0x000700ff} of it. */
+	private static int systemCacheBit(int id) {
+		return (id & 0x00070000) >> 8 | (id & 0xff);
+	}
+
+	/** The cache bit standing for an app id, that is {@code 0x0007007f} of it. */
+	private static int appCacheBit(int id) {
+		return (id & 0x00070000) >> 9 | (id & 0x7f);
+	}
+
+	private static boolean hasCacheBit(AtomicIntegerArray cache, int bit) {
+		return (cache.get(bit >> 5) & (1 << (bit & 31))) != 0;
+	}
+
+	/**
+	 * Sets [bit], retrying until the word carries it.
+	 *
+	 * A loop rather than getAndUpdate, whose lambda would name this class. See the note above
+	 * [includedLayouts].
+	 */
+	private static void setCacheBit(AtomicIntegerArray cache, int bit) {
+		int index = bit >> 5;
+		int mask = 1 << (bit & 31);
+		for (;;) {
+			int word = cache.get(index);
+			if ((word & mask) != 0 || cache.compareAndSet(index, word, word | mask))
+				return;
+		}
+	}
+
+	private static void clearCacheBits(AtomicIntegerArray cache) {
+		for (int i = 0; i < cache.length(); i++)
+			cache.set(i, 0);
 	}
 
 	// =======================================================
@@ -593,12 +677,10 @@ public class XResources extends XResourcesSuperClass {
 
 		// Check the cache whether it's worth looking for replacements
 		if (id < 0x7f000000) {
-			int cacheKey = (id & 0x00070000) >> 11 | (id & 0xf8) >> 3;
-			if ((sSystemReplacementsCache[cacheKey] & (1 << (id & 7))) == 0)
+			if (!hasCacheBit(sSystemReplacementsCache, systemCacheBit(id)))
 				return null;
 		} else if (mResDir != null) {
-			int cacheKey = (id & 0x00070000) >> 12 | (id & 0x78) >> 3;
-			if ((mReplacementsCache[cacheKey] & (1 << (id & 7))) == 0)
+			if (!hasCacheBit(mReplacementsCache, appCacheBit(id)))
 				return null;
 		}
 
@@ -626,14 +708,8 @@ public class XResources extends XResourcesSuperClass {
 			Resources repRes = ((XResForwarder) replacement).getResources();
 			int repId = ((XResForwarder) replacement).getId();
 
-			boolean loadedFromCache = isXmlCached(repRes, repId);
 			XmlResourceParser result = repRes.getAnimation(repId);
-
-			if (!loadedFromCache) {
-				long parseState = getLongField(result, "mParseState");
-				rewriteXmlReferencesNative(parseState, this, repRes);
-			}
-
+			rewriteXmlReferences(result, repRes);
 			return result;
 		}
 		return super.getAnimation(id);
@@ -915,13 +991,8 @@ public class XResources extends XResourcesSuperClass {
 			Resources repRes = ((XResForwarder) replacement).getResources();
 			int repId = ((XResForwarder) replacement).getId();
 
-			boolean loadedFromCache = isXmlCached(repRes, repId);
 			result = repRes.getLayout(repId);
-
-			if (!loadedFromCache) {
-				long parseState = getLongField(result, "mParseState");
-				rewriteXmlReferencesNative(parseState, this, repRes);
-			}
+			rewriteXmlReferences(result, repRes);
 		} else {
 			result = super.getLayout(id);
 		}
@@ -940,7 +1011,10 @@ public class XResources extends XResourcesSuperClass {
 			}
 			if (callbacks != null) {
 				String variant = "layout";
-				TypedValue value = (TypedValue) getObjectField(this, "mTmpValue");
+				// Resources' mTmpValue is a one-slot pool, emptied by obtainTempTypedValue
+				// until its holder releases it, so a lookup in flight on these Resources
+				// leaves nothing there to read this through.
+				TypedValue value = new TypedValue();
 				getValue(id, value, true);
 				if (value.type == TypedValue.TYPE_STRING) {
 					String[] components = value.string.toString().split("/", 3);
@@ -950,7 +1024,7 @@ public class XResources extends XResourcesSuperClass {
 						XposedBridge.log("Unexpected resource path \"" + value.string.toString()
 								+ "\" for resource id 0x" + Integer.toHexString(id));
 				} else {
-					XposedBridge.log(new NotFoundException("Could not find file name for resource id 0x") + Integer.toHexString(id));
+					XposedBridge.log(new NotFoundException("Could not find file name for resource id 0x" + Integer.toHexString(id)));
 				}
 
 				synchronized (sXmlInstanceDetails) {
@@ -958,11 +1032,17 @@ public class XResources extends XResourcesSuperClass {
 						HashMap<String, ResourceNames> resNamesInner = sResourceNames.get(id);
 						if (resNamesInner != null) {
 							synchronized (resNamesInner) {
-								XMLInstanceDetails details = new XMLInstanceDetails(resNamesInner.get(mResDir), variant, callbacks);
+								// Both keys, as the callbacks above were looked up under: a
+								// system-wide hook files its names under null, and the layouts it
+								// hooks are inflated by apps, whose resource directory is not null.
+								ResourceNames resNames = resNamesInner.get(mResDir);
+								if (resNames == null && mResDir != null)
+									resNames = resNamesInner.get(null);
+								XMLInstanceDetails details = new XMLInstanceDetails(resNames, variant, callbacks);
 								sXmlInstanceDetails.put(result, details);
 
 								// if we were called inside LayoutInflater.parseInclude, store the details for it
-								MethodHookParam top = sIncludedLayouts.get().peek();
+								MethodHookParam top = includedLayouts().peek();
 								if (top != null)
 									top.setObjectExtra(EXTRA_XML_INSTANCE_DETAILS, details);
 							}
@@ -1101,28 +1181,46 @@ public class XResources extends XResourcesSuperClass {
 			Resources repRes = ((XResForwarder) replacement).getResources();
 			int repId = ((XResForwarder) replacement).getId();
 
-			boolean loadedFromCache = isXmlCached(repRes, repId);
 			XmlResourceParser result = repRes.getXml(repId);
-
-			if (!loadedFromCache) {
-				long parseState = getLongField(result, "mParseState");
-				rewriteXmlReferencesNative(parseState, this, repRes);
-			}
-
+			rewriteXmlReferences(result, repRes);
 			return result;
 		}
 		return super.getXml(id);
 	}
 
-	private static boolean isXmlCached(Resources res, int id) {
-		int[] mCachedXmlBlockIds = (int[]) getObjectField(getObjectField(res, "mResourcesImpl"), "mCachedXmlBlockCookies");
-		synchronized (mCachedXmlBlockIds) {
-			for (int cachedId : mCachedXmlBlockIds) {
-				if (cachedId == id)
-					return true;
+	/**
+	 * Rewrites the module's IDs in a replacement document, unless that has already happened.
+	 *
+	 * The rewrite mutates the native tree in place, and that tree belongs to the {@code XmlBlock},
+	 * not to the parser: {@code ResourcesImpl} keeps a small cache of blocks and hands out a fresh
+	 * parser over the same block for every later request, so "already rewritten" is a property of
+	 * the block and nothing else. That is why the answer is kept per block here.
+	 *
+	 * Getting it wrong is not merely wasted work. A second pass sees the host IDs the first one
+	 * wrote and feeds them back through {@link #translateResId}, which resolves them against the
+	 * module's table — where the same 0x7f package ID makes an unrelated entry a plausible match —
+	 * and then installs a replacement for whatever it found.
+	 */
+	private void rewriteXmlReferences(XmlResourceParser parser, Resources repRes) {
+		Object block;
+		try {
+			block = getObjectField(parser, "mBlock");
+		} catch (Throwable ignored) {
+			// A ROM that renamed the field costs the deduplication, not the rewrite.
+			block = null;
+		}
+
+		if (block != null) {
+			synchronized (sRewrittenXmlBlocks) {
+				// Marked before the rewrite rather than after: one that throws part of the way
+				// through leaves a partly translated tree, and a retry would translate that part
+				// a second time.
+				if (sRewrittenXmlBlocks.put(block, Boolean.TRUE) != null)
+					return;
 			}
 		}
-		return false;
+
+		rewriteXmlReferencesNative(getLongField(parser, "mParseState"), this, repRes);
 	}
 
 	/**
@@ -1751,6 +1849,11 @@ public class XResources extends XResourcesSuperClass {
 			}
 		}
 
+		// Ahead of the callbacks, because an inflation reads the two in the other order: it takes
+		// the callbacks and then the names, and one that finds callbacks with no names records
+		// nothing for the document it is about to return, so later callbacks miss it too.
+		putResourceNames(resDir, resNames);
+
 		HashMap<String, CopyOnWriteSortedSet<XC_LayoutInflated>> inner;
 		synchronized (sLayoutCallbacks) {
 			inner = sLayoutCallbacks.get(id);
@@ -1760,18 +1863,18 @@ public class XResources extends XResourcesSuperClass {
 			}
 		}
 
-		CopyOnWriteSortedSet<XC_LayoutInflated> callbacks;
 		synchronized (inner) {
-			callbacks = inner.get(resDir);
+			CopyOnWriteSortedSet<XC_LayoutInflated> callbacks = inner.get(resDir);
 			if (callbacks == null) {
+				// Filled before it is published: a set that can be found while it is still empty
+				// is a hook that is registered and does not run.
 				callbacks = new CopyOnWriteSortedSet<>();
+				callbacks.add(callback);
 				inner.put(resDir, callbacks);
+			} else {
+				callbacks.add(callback);
 			}
 		}
-
-		callbacks.add(callback);
-
-		putResourceNames(resDir, resNames);
 
 		return callback.new Unhook(resDir, id);
 	}

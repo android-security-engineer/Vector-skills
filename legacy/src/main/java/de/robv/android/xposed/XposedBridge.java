@@ -5,12 +5,13 @@ import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.util.Log;
 
+import org.matrix.vector.util.Utils;
 import org.matrix.vector.impl.hooks.VectorNativeHooker;
+import org.matrix.vector.impl.hooks.VectorInvocation;
 import org.matrix.vector.impl.hooks.VectorLegacyCallback;
 import org.matrix.vector.nativebridge.HookBridge;
 import org.matrix.vector.nativebridge.ResourcesHook;
 
-import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
@@ -137,7 +138,11 @@ public final class XposedBridge {
      * @param t The Throwable object for the stack trace.
      */
     public synchronized static void log(Throwable t) {
-        String logStr = Log.getStackTraceString(t);
+        // Written out in full because this file also imports android.util.Log, and it is the
+        // framework's own that is wanted: the platform's returns an empty string for any
+        // UnknownHostException cause chain, so a module logging a failed request landed an empty
+        // line in the modules log.
+        String logStr = org.matrix.vector.util.Log.getStackTraceString(t);
         Log.e(TAG, logStr);
     }
 
@@ -174,13 +179,17 @@ public final class XposedBridge {
      */
     public static XC_MethodHook.Unhook hookMethod(Member hookMethod, XC_MethodHook callback) {
         if (!(hookMethod instanceof Executable)) {
-            throw new IllegalArgumentException("Only methods and constructors can be hooked: " + hookMethod);
+            throw new IllegalArgumentException("Only methods and constructors can be hooked, not " + hookMethod);
         } else if (Modifier.isAbstract(hookMethod.getModifiers())) {
-            throw new IllegalArgumentException("Cannot hook abstract methods: " + hookMethod);
+            throw new IllegalArgumentException(hookMethod + " is abstract: it has no body to hook. Hook the concrete override instead.");
         } else if (hookMethod.getDeclaringClass().getClassLoader() == XposedBridge.class.getClassLoader()) {
-            throw new IllegalArgumentException("Do not allow hooking inner methods");
+            throw new IllegalArgumentException(hookMethod + " belongs to Vector itself. Hooking the framework would hook the code running your hook.");
         } else if (hookMethod.getDeclaringClass() == Method.class && hookMethod.getName().equals("invoke")) {
-            throw new IllegalArgumentException("Cannot hook Method.invoke");
+            throw new IllegalArgumentException("Method.invoke cannot be hooked: Vector calls it to run the original of every hooked method, so a hook here would call itself forever.");
+        } else if (hookMethod.getDeclaringClass() == Object.class && hookMethod.getName().equals("getClass")) {
+            // Since AGP 9, R8 compiles Kotlin null checks into Object.getClass(), so the dispatch
+            // calls it entering every hooked method; a hook here re-enters the dispatch. See #798.
+            throw new IllegalArgumentException("Object.getClass cannot be hooked: Vector's dispatch calls it entering every hooked method, so a hook here would call itself forever.");
         }
 
         if (callback == null) {
@@ -289,7 +298,6 @@ public final class XposedBridge {
      * @param args       Arguments for the method call as Object[] array.
      * @return The result returned from the invoked method.
      * @throws NullPointerException      if {@code receiver == null} for a non-static method
-     * @throws IllegalAccessException    if this method is not accessible (see {@link AccessibleObject})
      * @throws IllegalArgumentException  if the number of arguments doesn't match the number of parameters, the receiver
      *                                   is incompatible with the declaring class, or an argument could not be unboxed
      *                                   or converted by a widening conversion to the corresponding parameter type
@@ -305,7 +313,7 @@ public final class XposedBridge {
             throw new IllegalArgumentException("method must be of type Method or Constructor");
         }
 
-        return HookBridge.invokeOriginalMethod((Executable) method, thisObject, args);
+        return VectorInvocation.invokeOriginal((Executable) method, thisObject, args);
     }
 
     /**
