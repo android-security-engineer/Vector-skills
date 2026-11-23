@@ -26,7 +26,7 @@ legacy 兼容子系统跨越多个编译边界，强制 API 表面、Dalvik/ART 
 
 ## 模块初始化
 
-legacy 模块在初始化阶段经 `XposedInit.loadLegacyModules()` 加载。框架查询 Daemon (`VectorServiceClient.INSTANCE.getLegacyModulesList()`) 取得已启用 APK 路径列表。
+legacy 模块在初始化阶段经 `XposedInit.loadLegacyModules()` 加载。框架查询 Daemon (`VectorServiceClient.INSTANCE.getLegacyModules()`) 取得已启用 APK 路径列表。
 
 模块**不**用标准 Android 机制加载。为防 `ClassLoader.getParent()` 链式反射检测并消除残余文件描述符，`XposedInit.loadModule` 用 `VectorModuleClassLoader` 把模块 APK **直接加载进内存**，把模块执行环境与宿主应用 classpath 隔离。
 

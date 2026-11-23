@@ -141,7 +141,7 @@ DEX 混淆在 release 构建中默认开启，但 [DaemonState](https://github.c
 
 原因：部分 libxposed 模块（如 `io.github.mhmrdd.libxposed.ps.passit`/PlayStrong）在初始化时通过 JNI 按原签名调用 libxposed API 方法。DEX 混淆把这些签名改写后，模块的 JNI `FindClass`/`GetMethodID` 找不到类，初始化必失败。Vector 在 #597 重构中移除了用户侧"Xposed API 保护"开关（对多数用户过于技术化），因此 debug 构建成为兼容性测试通道——模块开发者用 debug 构建验证模块能否正常运行，再决定是否需要扩展兼容混淆模式（如继承 Xposed API 类）。
 
-`OBFUSCATION_MAP_TRANSACTION_CODE` 事务在 debug 构建下仍会返回映射字典，但值等于键（`ApplicationService.onTransact` 里 `if (obfuscation) value else key`），native 侧 `SetupEntryClass` 拿到的就是原类名，行为等价于不混淆。
+`OBFUSCATION_MAP_TRANSACTION_CODE` 事务在 debug 构建下仍会返回映射字典，但值等于键（`FrameworkService.onTransact` 里 `if (obfuscation) value else key`），native 侧 `SetupEntryClass` 拿到的就是原类名，行为等价于不混淆。
 
 ## FetchObfuscationMap 的事务格式
 
@@ -151,7 +151,7 @@ native 侧 [IPCBridge::FetchObfuscationMap](https://github.com/android-security-
 sequenceDiagram
     autonumber
     participant NAT as native 注入层
-    participant APP as ApplicationService<br/>(Daemon 侧 Stub)
+    participant APP as FrameworkService<br/>(Daemon 侧 Stub)
     participant OBFS as ObfuscationManager
 
     NAT->>APP: transact(_OBF, data, reply, 0)

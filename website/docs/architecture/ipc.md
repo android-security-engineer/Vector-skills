@@ -45,7 +45,7 @@ graph TD
 
 ### 事务码与动作码一览
 
-三套事务码都用 4 字符移位编码，看起来像随机整数，避开标准 Binder 的 interface descriptor 校验。在 [ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 与 [ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 中定义为同名常量：
+三套事务码都用 4 字符移位编码，看起来像随机整数，避开标准 Binder 的 interface descriptor 校验。在 [FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 与 [ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 中定义为同名常量：
 
 | 常量 | 编码 | 方向 | 携带内容 |
 | :--- | :--- | :--- | :--- |
@@ -57,8 +57,8 @@ graph TD
 
 | 动作码 | 名称 | 含义 | 调用方 |
 | :--- | :--- | :--- | :--- |
-| `1` | `SEND_BINDER` | Daemon 把主 `IDaemonService` Binder 推给 system_server | Daemon（UID 0） |
-| `2` | `GET_BINDER` | 进程请求自己的 `ILSPApplicationService` | 应用 / system_server |
+| `1` | `SEND_BINDER` | Daemon 把主 `IVectorDaemon` Binder 推给 system_server | Daemon（UID 0） |
+| `2` | `GET_BINDER` | 进程报到并索取自己的 `IFrameworkService`（内部即 `IVectorDaemon.attachProcess`） | 应用 / system_server |
 
 > [!TIP]
 > native 侧的 `kActionGetBinder = 2` 见 [ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 第 94 行常量段；`kBridgeTransactionCode` / `kDexTransactionCode` / `kObfuscationMapTransactionCode` 在同文件第 89-91 行。Daemon 侧的 `ACTION_SEND_BINDER = 1` 见 [VectorDaemon.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorDaemon.kt) 第 35 行。两侧靠数值对齐，不共享 AIDL。
@@ -69,8 +69,8 @@ graph TD
 
 | 动作码 | 调用方校验 | 处理 |
 | :--- | :--- | :--- |
-| `SEND_BINDER` | `Binder.getCallingUid() == 0`（只认 root） | `receiveFromBridge(data.readStrongBinder())`：`Binder_allowBlocking` 后存进 `@Volatile serviceBinder`，`asInterface` 成 `IDaemonService`，挂 `serviceRecipient` 死亡监听，再 `dispatchSystemServerContext` 回传 `IApplicationThread` + activity token |
-| `GET_BINDER` | 无 uid 校验（任意调用方） | 读 `processName` + `heartBeat`，调 `service.requestApplicationService(callingUid, callingPid, processName, heartBeat)`，返回非空则 `writeStrongBinder` 写回 |
+| `SEND_BINDER` | `Binder.getCallingUid() == 0`（只认 root） | `receiveFromBridge(data.readStrongBinder())`：`Binder_allowBlocking` 后存进 `@Volatile serviceBinder`，`asInterface` 成 `IVectorDaemon`，挂 `serviceRecipient` 死亡监听，再 `dispatchSystemServerContext` 回传 `IApplicationThread` + activity token |
+| `GET_BINDER` | 无 uid 校验（任意调用方） | 读 `processName` + `heartBeat`，调 `service.attachProcess(callingUid, callingPid, processName, heartBeat)`，返回非空则 `writeStrongBinder` 写回 |
 | 其他 | — | 返回 `false`，交给系统 |
 
 异常路径有个细节：若 `execTransact` 抛异常且事务**非 oneway**（`flags & FLAG_ONEWAY == 0`），会把异常 `writeException` 进 reply parcel 回传给调用方；oneway 事务则只记日志。`data`/`reply` parcel 在 `finally` 里 `recycle`，避免泄漏 native parcel 内存。
@@ -85,7 +85,7 @@ graph TD
     CK1 -->|是| RB["receiveFromBridge<br/>allowBlocking + linkToDeath"]:::ok
     CK1 -->|否| F1["return false"]:::bad
     A -->|2 GET_BINDER| CK2["read processName + heartBeat"]:::step
-    CK2 --> RAS["service.requestApplicationService"]:::step
+    CK2 --> RAS["service.attachProcess"]:::step
     RAS -->|非空| WB["writeStrongBinder 回写"]:::ok
     RAS -->|空| F2["return false"]:::bad
     A -->|其他| F3["return false"]:::bad
@@ -111,19 +111,19 @@ hook 内部还做了一次"短路优化"：用 `BinderCaller` 解析 libbinder �
        ┌─────────────────────────── root 命名空间 ───────────────────────────┐
        │                                                                      │
        │   ┌─────────────── Daemon (app_process, root) ───────────────┐      │
-       │   │  VectorService : IDaemonService                            │      │
-       │   │  SystemServerService : ILSPSystemServerService (占位 serial)│     │
-       │   │  ApplicationService : ILSPApplicationService               │      │
-       │   │  ManagerService : ILSPManagerService                       │      │
-       │   │  ModuleService    : IXposedService (推给模块进程)            │     │
+       │   │  VectorService : IVectorDaemon                              │      │
+       │   │  SystemServerService : Binder（占位 serial 名）              │     │
+       │   │  FrameworkService : IFrameworkService                      │      │
+       │   │  ManagerService : IManagerService                           │      │
+       │   │  ModuleAppService : IXposedService (推给模块 app)            │     │
        │   └───────────────┬───────────────────────────┬────────────────┘      │
        │                   │ 1.占位 serial 服务         │ 2._VEC(SEND_BINDER)   │
        │                   │ (ServiceManager.addService)│ (经 activity 服务)    │
        │                   ▼                            ▼                       │
        │  ┌──────── system_server (UID 1000) ─────────────────────┐           │
        │  │  BridgeService.execTransact (JNI 表 hook 入口)          │           │
-       │  │  ├─ SEND_BINDER → 缓存 IDaemonService + 死亡监听         │           │
-       │  │  └─ GET_BINDER  → 转发给 Daemon.requestApplicationService│          │
+       │  │  ├─ SEND_BINDER → 缓存 IVectorDaemon + 死亡监听          │           │
+       │  │  └─ GET_BINDER  → Daemon.attachProcess(uid,pid,name,heartbeat)│    │
        │  │  ParasiticManagerSystemHooker (resolveActivity 重定向)   │           │
        │  └───────────────────────┬────────────────────────────────┘           │
        │                          │ 3._VEC(GET_BINDER) + 进程名 + 心跳           │
@@ -149,7 +149,7 @@ hook 内部还做了一次"短路优化"：用 `BinderCaller` 解析 libbinder �
 1. `system_server` 的 Zygisk 模块查询 `serial` 服务（或 `serial_vector`）作为临时会合点。
 2. 发 `_VEC` 事务拉取临时 Binder，用它取框架 DEX FD 和混淆映射。
 3. 安装 Binder Trap，引导 Kotlin 层。
-4. **同时**，Daemon 直接向 `system_server` 发起一个 Binder 事务。Trap 截获，`BridgeService` 处理 `SEND_BINDER` 动作，**保存 Daemon 的主 `IDaemonService` Binder**，并回传 `system_server` 上下文、链接 `DeathRecipient`。
+4. **同时**，Daemon 直接向 `system_server` 发起一个 Binder 事务。Trap 截获，`BridgeService` 处理 `SEND_BINDER` 动作，**保存 Daemon 的主 `IVectorDaemon` Binder**，并回传 `system_server` 上下文、链接 `DeathRecipient`。
 
 从此 `system_server` 持有了 Daemon 的主 Binder。
 
@@ -170,9 +170,9 @@ sequenceDiagram
     Note over IPC,SSVC: 轮询最多 10 秒（Daemon addService 可能滞后）
     SSVC-->>IPC: 代理 Binder
     IPC->>DAEMON: _VEC(GET_BINDER) uid=1000 pid=SS "system" + 心跳
-    DAEMON->>DAEMON: SystemServerService.requestApplicationService
+    DAEMON->>DAEMON: SystemServerService.attachProcess
     DAEMON->>DAEMON: registerHeartBeat + 核对作用域
-    DAEMON-->>IPC: IDaemonService Binder
+    DAEMON-->>IPC: IVectorDaemon Binder
     IPC->>IPC: FetchFrameworkDex(_DEX) + FetchObfuscationMap(_OBF)
     IPC->>IPC: HookBridge 装 JNI 表 hook
     IPC->>SS: Main.forkCommon(isSystem=true)
@@ -185,8 +185,8 @@ sequenceDiagram
 
 | 事务码 | 处理 |
 | :--- | :--- |
-| `_VEC`（BRIDGE_TRANSACTION_CODE） | 读 `uid`/`pid`/`processName`/`heartBeat`，调 `requestApplicationService`（固定只认 `uid==1000 && processName=="system"`），成功写回 `ApplicationService` Binder |
-| `_DEX` / `_OBF` | 直接 `ApplicationService.onTransact(code, ...)` 复用同一套 DEX/混淆映射投递逻辑 |
+| `_VEC`（BRIDGE_TRANSACTION_CODE） | 读 `uid`/`pid`/`processName`/`heartBeat`，调 `attachProcess`（固定只认 `uid==1000 && processName=="system"`），成功写回 `IFrameworkService` Binder |
+| `_DEX` / `_OBF` | 直接 `FrameworkService.onTransact(code, ...)` 复用同一套 DEX/混淆映射投递逻辑 |
 | 其他 | `super.onTransact`（走 AIDL 默认分发） |
 
 ```mermaid
@@ -195,10 +195,10 @@ graph TD
     IN --> OS{"originService 非空?"}
     OS -->|是 真服务已上线| FW["originService.transact 透传"]:::ok
     OS -->|否 真服务未上线/已死| CODE{"事务码?"}
-    CODE -->|_VEC| RAS["requestApplicationService(uid,pid,name,heartbeat)<br/>仅认 uid==1000 && name==system"]:::step
-    CODE -->|_DEX / _OBF| APP["ApplicationService.onTransact 复用"]:::step
+    CODE -->|_VEC| RAS["attachProcess(uid,pid,name,heartbeat)<br/>仅认 uid==1000 && name==system"]:::step
+    CODE -->|_DEX / _OBF| APP["FrameworkService.onTransact 复用"]:::step
     CODE -->|其他| SUP["super.onTransact"]:::def
-    RAS -->|注册成功| WB["writeStrongBinder ApplicationService"]:::ok
+    RAS -->|注册成功| WB["writeStrongBinder IFrameworkService"]:::ok
     RAS -->|失败| F["return false"]:::bad
     classDef in fill:#1a2030,stroke:#6b7689,color:#cdd6e3
     classDef ok fill:#1a3a1a,stroke:#5cd980,color:#bfffd0
@@ -215,7 +215,7 @@ graph TD
 2. 发 `_VEC` 事务，动作 `GET_BINDER`，附带进程名 + 新分配的心跳 `BBinder`。
 3. `system_server` 内的 Trap **在 Activity Manager 处理之前**截获这个事务。
 4. `system_server` 的 `BridgeService` 用阶段 1 拿到的 Daemon Binder，把应用的 UID/PID/心跳转发给 Daemon。
-5. Daemon 评估作用域。批准则生成 `ApplicationService` Binder，经 `system_server` 写回应用的回复 parcel。
+5. Daemon 评估作用域。批准则返回 `IFrameworkService` Binder，经 `system_server` 写回应用的回复 parcel。
 6. 应用用这个专用 Binder 拉取框架 DEX 和混淆映射。
 
 ```mermaid
@@ -227,19 +227,19 @@ sequenceDiagram
     APP->>SS: _VEC(GET_BINDER) + 进程名 + 心跳
     SS->>DAEMON: 转发 UID/PID/心跳
     DAEMON->>DAEMON: 核对作用域
-    DAEMON-->>SS: ApplicationService Binder
-    SS-->>APP: ApplicationService Binder
+    DAEMON-->>SS: IFrameworkService Binder
+    SS-->>APP: IFrameworkService Binder
     APP->>SS: 拉取 DEX / 模块列表
     SS->>DAEMON: 透传请求
     DAEMON-->>APP: 框架 DEX + 模块列表
 ```
 
 > [!TIP]
-> Daemon 侧 [VectorService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt) 的 `requestApplicationService` 先校验 `Binder.getCallingUid() == 1000`（只认 system_server 转发），再查 `ApplicationService.hasRegister` 去重、调 `ConfigCache.shouldSkipProcess` 核对作用域。`system_server` 自身的请求走 [SystemServerService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/SystemServerService.kt) 的 `onTransact`，固定只接受 `uid==1000 && processName=="system"`。
+> Daemon 侧 [VectorService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt) 的 `attachProcess` 先校验 `Binder.getCallingUid() == 1000`（只认 system_server 转发），再查 `FrameworkService.hasRegister` 去重、调 `ConfigCache.shouldSkipProcess` 核对作用域。`system_server` 自身的请求走 [SystemServerService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/SystemServerService.kt) 的 `onTransact`，固定只接受 `uid==1000 && processName=="system"`。
 
-### ApplicationService 的事务码与 parcel 布局
+### FrameworkService 的事务码与 parcel 布局
 
-`ApplicationService` 本身是 `ILSPApplicationService.Stub`，但 DEX/混淆映射投递不走 AIDL 方法，而是直接重写 `onTransact` 拦截两个自定义事务码。布局由 [ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 定义：
+`FrameworkService` 本身是 `IFrameworkService.Stub`，但 DEX/混淆映射投递不走 AIDL 方法，而是直接重写 `onTransact` 拦截两个自定义事务码。布局由 [FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 定义：
 
 | 事务码 | reply parcel 布局 | 说明 |
 | :--- | :--- | :--- |
@@ -250,7 +250,7 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant APP as 应用进程 (native IPCBridge)
-    participant AS as ApplicationService
+    participant AS as FrameworkService
     participant FS as FileSystem
     participant OM as ObfuscationManager
 
@@ -269,7 +269,7 @@ sequenceDiagram
 ```
 
 > [!TIP]
-> `requestInjectedManagerBinder` 走的是标准 AIDL 方法而非自定义事务码：先 `ensureRegistered()` 校验调用方已注册心跳，再 `InstallerVerifier.verifyInstallerSignature` 验管理器 APK 签名，通过后 `binderList.add(ManagerService binder)` 并返回管理器 APK 的只读 `ParcelFileDescriptor`。寄生管理器靠这个 FD 拿到 APK 装载自身。
+> `openManagerApk` 走的是标准 AIDL 方法而非自定义事务码：先 `ensureRegistered()` 校验调用方已注册心跳，再 `InstallerVerifier.verifyInstallerSignature` 验管理器 APK 签名，通过后 `binderList.add(ManagerService binder)` 并返回管理器 APK 的只读 `ParcelFileDescriptor`。寄生管理器靠这个 FD 拿到 APK 装载自身。
 
 ### 心跳 Binder 的生命周期
 
@@ -278,7 +278,7 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
     [*] --> 注册中: 应用发 GET_BINDER
-    注册中 --> 已注册: ApplicationService.registerHeartBeat 成功
+    注册中 --> 已注册: FrameworkService.registerHeartBeat 成功
     note right of 已注册: heartBeat.linkToDeath(ProcessInfo)
     已注册 --> 已注册: 同 UID+PID 再来 → hasRegister 去重返回 null
     已注册 --> 死亡: 进程退出 / Binder 节点释放
@@ -314,7 +314,7 @@ sequenceDiagram
 ```
 
 > [!TIP]
-> 合成 authority = `模块包名 + AUTHORITY_SUFFIX`，见 [ModuleService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt) 的 `sendBinder`。`IContentProvider.call` 的调用签名按 SDK 分支适配：
+> 合成 authority = `模块包名 + AUTHORITY_SUFFIX`，见 [ModuleService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt) 的 `sendBinder`。`IContentProvider.call` 的调用签名按 SDK 分支适配：
 
 | SDK | `IContentProvider.call` 签名 | AttributionSource |
 | :--- | :--- | :--- |
@@ -371,7 +371,7 @@ stateDiagram-v2
 ```
 
 > [!TIP]
-> `IRemotePreferenceCallback.onUpdate` 是 `oneway` 调用，不阻塞 Daemon 的 Binder 线程。差分 Bundle 的结构由 [ModuleService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt) 的 `updateRemotePreferences` 定义：`diff.getSerializable("delete")` 是要删的 key 集合（`Set<*>`，值为 null），`diff.getSerializable("put")` 是要写的新值映射（`Map<*,*>`）。落库走 [PreferenceStore](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/PreferenceStore.kt) 的 `updateModulePrefs`，整批 diff 包在 `beginTransaction`/`setTransactionSuccessful`/`endTransaction` 事务里——`Serializable` 值走 `CONFLICT_REPLACE` upsert，null 值走 `db.delete`。
+> `IRemotePreferenceCallback.onUpdate` 是 `oneway` 调用，不阻塞 Daemon 的 Binder 线程。差分 Bundle 的结构由 [ModuleService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt) 的 `updateRemotePreferences` 定义：`diff.getSerializable("delete")` 是要删的 key 集合（`Set<*>`，值为 null），`diff.getSerializable("put")` 是要写的新值映射（`Map<*,*>`）。落库走 [PreferenceStore](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/PreferenceStore.kt) 的 `updateModulePrefs`，整批 diff 包在 `beginTransaction`/`setTransactionSuccessful`/`endTransaction` 事务里——`Serializable` 值走 `CONFLICT_REPLACE` upsert，null 值走 `db.delete`。
 
 ## 小结
 
@@ -385,14 +385,14 @@ stateDiagram-v2
 
 ## AIDL 接口速查
 
-Vector 的 Binder 接口定义在 [services/daemon-service/src/main/aidl/](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/) 下，但**全程不经 ServiceManager 注册**——它们仅作为 parcel 编解码契约，由上面的 Binder Trap 通道承载：
+Vector 的 Binder 接口定义在 [services/daemon-service/src/main/aidl/org/matrix/vector/ipc/](https://github.com/android-security-engineer/Vector-skills/tree/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc) 下，但**全程不经 ServiceManager 注册**——它们仅作为 parcel 编解码契约，由上面的 Binder Trap 通道承载：
 
 | 接口 | 关键方法 | 承载通道 |
 | :--- | :--- | :--- |
-| [`IDaemonService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/IDaemonService.aidl) | `requestApplicationService` / `dispatchSystemServerContext` / `preStartManager` | Daemon 主 Binder（经 `SEND_BINDER` 投递） |
-| [`ILSPSystemServerService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/ILSPSystemServerService.aidl) | `requestApplicationService` | `serial` 代理服务（system_server 引导期） |
-| [`ILSPApplicationService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/ILSPApplicationService.aidl) | `getModulesList` / `getLegacyModulesList` / `getPrefsPath` / `requestInjectedManagerBinder` | per 进程 Binder（`GET_BINDER` 返回） |
-| [`ILSPInjectedModuleService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/ILSPInjectedModuleService.aidl) | `getFrameworkProperties` / `requestRemotePreferences` / `openRemoteFile` | libxposed 模块的 `IXposedService` 包装 |
-| [`IRemotePreferenceCallback`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/service/IRemotePreferenceCallback.aidl) | `oneway onUpdate(Bundle)` | Daemon→模块差分偏好推送 |
+| [`IVectorDaemon`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc/IVectorDaemon.aidl) | `attachProcess` / `dispatchSystemServerContext` / `preStartManager` | Daemon 主 Binder（经 `_VEC` 魔术码推给进程） |
+| [`IFrameworkService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc/IFrameworkService.aidl) | `getModules` / `getLegacyModules` / `getPrefsPath` / `requestManagerService` / `attachProcessChannel` | per 进程 Binder（`attachProcess` 返回） |
+| [`IModuleService`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc/IModuleService.aidl) | `getFrameworkProperties` / `requestRemotePreferences` / `openRemoteFile` | 随 `LoadedModule` 进入进程的模块侧服务 |
+| [`IProcessChannel`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc/IProcessChannel.aidl) | `oneway hotReload(...)` | Daemon→进程，热重载 |
+| [`IRemotePreferenceCallback`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc/IRemotePreferenceCallback.aidl) | `oneway onRemotePreferencesChanged(Bundle)` | Daemon→模块差分偏好推送 |
 
 详细的 Daemon 侧实现见 [Daemon 守护进程](./daemon)，native 侧的 Trap 实现见 [Zygisk 模块](./zygisk)。

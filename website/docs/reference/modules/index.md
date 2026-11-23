@@ -1,12 +1,13 @@
 # 🧱 模块总览
 
-Vector 由 11 个 Gradle 模块组成，每个模块边界清晰、职责单一。这一区为每个模块提供独立总览，配合 [类与文件参考](../classes/) 食用。
+Vector 由 12 个 Gradle 模块组成，每个模块边界清晰、职责单一。这一区为每个模块提供独立总览，配合 [类与文件参考](../classes/) 食用。
 
 ## 模块速查
 
 | 模块 | 语言 | 职责 | 文档 |
 | :--- | :--- | :--- | :--- |
-| 🟦 `app` | Java | 寄生式管理器 UI：模块列表、作用域、仓库、日志 | [→](./app) |
+| 🟦 `manager` | Kotlin | 寄生式管理器（Compose）：模块列表、作用域、仓库、日志 | [→](./manager) |
+| 🎨 `manager-ui` | Kotlin | 与后端无关的共享 Compose 层与网络栈 | [→](./manager-ui) |
 | 🛰️ `daemon` | Kotlin / C++ | 沙箱外 root 守护进程：状态、IPC、SELinux、编译劫持 | [→](./daemon) |
 | 🧬 `zygisk` | C++ / Kotlin | 注入引擎：Zygote 接管、Binder Trap、内存引导 | [→](./zygisk) |
 | ⚙️ `native` | C++ | JNI 桥：ART Hook、ELF 解析、资源改写 | [→](./native) |

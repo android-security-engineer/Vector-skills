@@ -9,7 +9,7 @@
 
 ## 类协作
 
-四个工具各管一摊：[`FakeContext`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/FakeContext.kt) 被通知构建与数据库初始化共享，其 `nullProvider` 标志由 [`Workarounds`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/Workarounds.kt) 翻转；[`InstallerVerifier`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/InstallerVerifier.kt) 在交付/登记管理器前被 `ApplicationService`/`ConfigCache` 调用；[`ObfuscationManager`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/ObfuscationManager.kt) 是 native 桥声明，被 `FileSystem`/`ApplicationService` 调用。
+四个工具各管一摊：[`FakeContext`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/FakeContext.kt) 被通知构建与数据库初始化共享，其 `nullProvider` 标志由 [`Workarounds`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/Workarounds.kt) 翻转；[`InstallerVerifier`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/InstallerVerifier.kt) 在交付/登记管理器前被 `FrameworkService`/`ConfigCache` 调用；[`ObfuscationManager`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/ObfuscationManager.kt) 是 native 桥声明，被 `FileSystem`/`FrameworkService` 调用。
 
 ```mermaid
 classDiagram
@@ -82,7 +82,7 @@ flowchart TD
     G -- 否 --> H["throw IOException<br/>'APK signature mismatch: $dname'"]
     G -- 是 --> I["校验通过"]
     J["调用方"] --> A
-    K["ApplicationService<br/>.requestInjectedManagerBinder"] --> A
+    K["FrameworkService<br/>.openManagerApk"] --> A
     L["ConfigCache<br/>.updateManager"] --> A
 
     classDef default fill:#143a4a,color:#fff,stroke:#4fb3d8
@@ -150,7 +150,7 @@ fun verifyInstallerSignature(path: String)
 
 流程：`ApkVerifier.Builder(File(path)).setMinCheckedPlatformVersion(27).build().verify()`，要求 `isVerified` 且首个签名证书的 `encoded` 与 `SignInfo.CERTIFICATE` 字节一致；否则抛 `IOException("APK signature not verified")` / `IOException("APK signature mismatch: $dname")`。
 
-被 `ApplicationService.requestInjectedManagerBinder` 与 `ConfigCache.updateManager` 在交付/登记管理器前调用。
+被 `FrameworkService.openManagerApk` 与 `ConfigCache.updateManager` 在交付/登记管理器前调用。
 
 ---
 
@@ -166,7 +166,7 @@ fun verifyInstallerSignature(path: String)
 - `obfuscateDex` — 接收原始 DEX 的 SharedMemory，返回混淆后的新 SharedMemory（基于 slicer 原地改写签名串）
 - `getSignatures` — 返回 Dex 签名前缀 → 混淆后签名的映射（已转 Java 格式，斜杠转点）
 
-被 `FileSystem.readDex`/`loadModule` 与 `ApplicationService.onTransact(OBFUSCATION_MAP_TRANSACTION_CODE)` 调用。
+被 `FileSystem.readDex`/`loadModule` 与 `FrameworkService.onTransact(OBFUSCATION_MAP_TRANSACTION_CODE)` 调用。
 
 ---
 

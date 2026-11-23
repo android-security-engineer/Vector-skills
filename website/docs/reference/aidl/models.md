@@ -1,161 +1,97 @@
 # 📦 AIDL 数据模型
 
-> 📂 [`services/daemon-service/src/main/aidl/org/lsposed/lspd/models/`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/models/)
-> 📂 [`services/manager-service/src/main/aidl/org/lsposed/lspd/models/`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/manager-service/src/main/aidl/org/lsposed/lspd/models/)
-> 🟦 parcelable · 跨进程序列化数据结构
+> 📂 [`services/daemon-service/src/main/aidl/org/matrix/vector/ipc/`](https://github.com/android-security-engineer/Vector-skills/tree/master/services/daemon-service/src/main/aidl/org/matrix/vector/ipc) · [`services/manager-service/src/main/aidl/org/matrix/vector/ipc/`](https://github.com/android-security-engineer/Vector-skills/tree/master/services/manager-service/src/main/aidl/org/matrix/vector/ipc)
+> 这些 parcelable 与接口**同包**，从 v2 起不再有独立的 `models/` 子目录。
 
-## 概述
+## 清单
 
-Vector 的 AIDL 接口在跨进程序列化时使用四个 `parcelable` 数据模型。它们是**纯数据载体**（AIDL 自动生成 Parcelable 实现），无方法逻辑，仅声明字段。`Module`/`PreLoadedApk` 属于 daemon-service（注入侧，Zygote↔Daemon 传递模块加载信息），`Application`/`UserInfo` 属于 manager-service（管理侧，管理器↔Daemon 传递作用域与用户信息）。
-
-## 模型清单
-
-| parcelable | 所属子模块 | 跨进程用途 |
+| parcelable | 定义处 | 字段 |
 | :--- | :--- | :--- |
-| [`Module`](#module) | daemon-service | 注入时描述一个模块（包名/APK 路径/预加载 DEX/服务句柄） |
-| [`PreLoadedApk`](#preloadedapk) | daemon-service | 模块 APK 的预加载产物（DEX 内存映射/类名/库名/legacy 标志） |
-| [`Application`](#application) | manager-service | 作用域中的一个目标应用（包名 + userId） |
-| [`UserInfo`](#userinfo) | manager-service | 一个 Android 用户（id + name） |
+| `LoadedModule` | daemon-service | packageName · appId · versionCode · apkPath · code · applicationInfo · service |
+| `ModuleCode` | daemon-service | preLoadedDexes · moduleClassNames · moduleLibraryNames · legacy · targetApiVersion · autoHotReload · exceptionPassthrough · nativeLibraryDir |
+| `HotReloadOutcome` | daemon-service | status · message · refused · generationChanged |
+| `ScopeEntry` | manager-service | packageName · userId |
+| `DeviceUser` | manager-service | id · name |
+| `ModuleLoadFailure` | manager-service | packageName · reason |
 
----
+## LoadedModule
 
-## Module
+Daemon 交给某个被注入进程的一个模块：它是谁、要跑的代码、以及模块自身 API 调用回到 Daemon 的通道。
 
-> 📂 [`services/daemon-service/src/main/aidl/org/lsposed/lspd/models/Module.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/models/Module.aidl)
-
-注入流程中描述一个待加载的 Xposed 模块，由 Daemon 在 Zygote fork 后传给被注入进程。
-
-```aidl
-package org.lsposed.lspd.models;
-import org.lsposed.lspd.models.PreLoadedApk;
-import org.lsposed.lspd.service.ILSPInjectedModuleService;
-
-parcelable Module {
-    String packageName;
-    int appId;
-    String apkPath;
-    PreLoadedApk file;
-    ApplicationInfo applicationInfo;
-    ILSPInjectedModuleService service;
-}
-```
-
-| 字段 | 类型 | 含义 |
+| 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `packageName` | `String` | 模块包名 |
-| `appId` | `int` | 模块的应用 id（uid 基础） |
-| `apkPath` | `String` | 模块 APK 在文件系统中的路径 |
-| `file` | `PreLoadedApk` | 预加载产物（DEX/类名/库名） |
-| `applicationInfo` | `ApplicationInfo` | 系统 `ApplicationInfo`（含元数据） |
-| `service` | `ILSPInjectedModuleService` | 注入到模块进程的远程服务句柄 |
+| `packageName` | `String` | 模块 app 的包名，也是模块在各处的身份 |
+| `appId` | `int` | 模块 app 的 app id（去掉用户部分的 uid） |
+| `versionCode` | `long` | 模块 app 的版本号，`PackageManager` 报告不来时为 `0`。**`0` 表示未知而非很旧**，不能凭它把一个目标报成 STALE |
+| `apkPath` | `String` | 模块 APK 路径，用于构建原生库搜索路径 |
+| `code` | `ModuleCode` | 要加载的那一代代码 |
+| `applicationInfo` | `ApplicationInfo` | 模块 app 自己的 ApplicationInfo。**随包携带**——接收方通常取不到：它是以被注入的那个 app 的身份跑的，而 system_server 在 `PackageManager` 发布之前就被供给 |
+| `service` | `IModuleService` | 模块 `XposedInterface` 的远程偏好/远程文件调用所经之处 |
 
-`applicationInfo` 与 `service` 是 Android 框架/其它 AIDL 类型，AIDL 会按对应 Parcelable 规则序列化。
+它同时也是热重载的载荷：`IProcessChannel#hotReload` 为一个进程已经有的模块再送一个，进程做的就是把代换掉。
 
----
+## ModuleCode
 
-## PreLoadedApk
+一个模块的**一代可执行代码**，由 Daemon 从模块 APK 里读出。命名按"它是什么"而非"它从哪来"——dex 已在共享内存里，入口列表来自 `META-INF/xposed/`，另有两位是从 `module.prop` 读出的策略。
 
-> 📂 [`services/daemon-service/src/main/aidl/org/lsposed/lspd/models/PreLoadedApk.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/daemon-service/src/main/aidl/org/lsposed/lspd/models/PreLoadedApk.aidl)
+| 字段 | 说明 |
+| :--- | :--- |
+| `preLoadedDexes` | dex 文件，只读映射。由接收方消费（映射进 class loader 后关闭），所以新一代需要另一套 |
+| `moduleClassNames` | Java 入口类全名，来自 `META-INF/xposed/java_init.list`（legacy 模块则是 `assets/xposed_init`）。API 要求至少一个，且**热重载只对恰好声明一个**的模块成立 |
+| `moduleLibraryNames` | 要对其调用 `native_init` 的原生库，来自 native_init.list |
+| `legacy` | 是否由 `assets/xposed_init` 选中，而非 targetApiVersion |
+| `targetApiVersion` | `module.prop` 的 `targetApiVersion` 原样，缺失或不可解析时为 `0`。带入进程是因为 API 102 有一条规则只能在那里执行 |
+| `autoHotReload` | `module.prop` 的 `autoHotReload`：重装模块 app 时是否向已在运行它的进程**提议**热重载。是提议不是命令，运行中的模块仍由 `onHotReloading` 决定 |
+| `exceptionPassthrough` | `module.prop` 的 `exceptionMode`，由 Daemon 归一化。`false`（缺省键解析出的值）是 PROTECTIVE |
+| `nativeLibraryDir` | Daemon 为本模块暂存原生库的位置，只给唯一不能从 APK 映射它们的进程：`/data/app` 是 apk_data_file，system_server 可读写映射但不可执行 |
 
-Daemon 在注入前预解析模块 APK，把 dex 提前映射进 `SharedMemory`（Ashmem）以避免每进程重复解析，结果用此结构传递。
+> `module.prop` 的 `minApiVersion` **刻意不带**：API 把这个检查交给模块自己（`XposedInterface#getApiVersion()`），管理器显示所需的内容自己读 `module.prop`，这里的副本没有读者。
 
-```aidl
-package org.lsposed.lspd.models;
+## HotReloadOutcome
 
-parcelable PreLoadedApk {
-    List<SharedMemory> preLoadedDexes;
-    List<String> moduleClassNames;
-    List<String> moduleLibraryNames;
-    boolean legacy;
-}
-```
+被注入进程在尝试热重载后回报的东西。**三个字段而非一个状态**，因为 API 的编码在两处有损，而这两处损失模块 app 都无法恢复。
 
-| 字段 | 类型 | 含义 |
-| :--- | :--- | :--- |
-| `preLoadedDexes` | `List<SharedMemory>` | 预加载到共享内存的 DEX 列表 |
-| `moduleClassNames` | `List<String>` | 模块入口类名（来自 `java_init.list`/`xposed_init`） |
-| `moduleLibraryNames` | `List<String>` | 模块 native 库名（`System.loadLibrary` 目标） |
-| `legacy` | `boolean` | 是否为 legacy（rovo89 式）模块，影响加载路径 |
+| 字段 | 说明 |
+| :--- | :--- |
+| `status` | `IXposedService.HOT_RELOAD_*` 之一，原样透传，模块与模块 app 之间无需重新编码 |
+| `message` | 框架的诊断；为 null 表示没什么可说——即成功，恰好也只有一种失败会这样 |
+| `refused` | **仅当** `onHotReloading` 返回 `false` 时为 true。它让 Daemon 能为真正的拒绝保留 null message，同时给其他所有失败（包括不带 message 的模块异常）补上一条 |
+| `generationChanged` | 进程**确实已换代**时为 true，与 `status` 说什么无关。`onHotReloaded` 在换代提交后才调用，所以它抛异常会报 FAILED 而进程已在跑新代码；Daemon 仍必须记下新版本，否则 `getRunningTargets()` 会一直指着一个已不再加载的代 |
 
-`preLoadedDexes` 用 `SharedMemory` 跨进程共享只读 DEX 映射，避免每个被注入进程重复读盘与验证。
+## ScopeEntry
 
----
+模块作用域的一行：模块要注入哪个 app，以及哪个用户的副本。
 
-## Application
+| 字段 | 说明 |
+| :--- | :--- |
+| `packageName` | 要注入的 app。`system` 不是包名，而是系统框架，且是不属于任何用户的唯一目标 |
+| `userId` | 指哪个已安装副本。是**目标**的用户，不是模块的：一个模块对整台设备只有一个包名、一个 APK、一套作用域。`packageName` 是系统框架时，此处写入值一律存为 `0` |
 
-> 📂 [`services/manager-service/src/main/aidl/org/lsposed/lspd/models/Application.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/manager-service/src/main/aidl/org/lsposed/lspd/models/Application.aidl)
+> 旧名 `Application` 既没说清它是作用域，又与 `android.app.Application` 冲突。
+> `userId` 归一化而非拒绝，是为了兼容旧管理器写出的备份（它把框架记在模块自己的用户下）。
 
-作用域（scope）中的一个目标应用条目。管理器把「模块在哪些应用里生效」编码为 `List<Application>` 传给 Daemon。
+## DeviceUser
 
-```aidl
-package org.lsposed.lspd.models;
+设备上的一个 Android 用户或配置，缩到管理器要显示的部分。
 
-parcelable Application {
-    String packageName;
-    int userId;
-}
-```
+| 字段 | 说明 |
+| :--- | :--- |
+| `id` | 用户 id，作用域与包可见性都以它为键。`0` 是设备主用户。不连续、不受用户数量限制 |
+| `name` | 平台对该用户的称呼，原样显示。**显示文本，不是可解析字段**——既不唯一也不稳定 |
 
-| 字段 | 类型 | 含义 |
-| :--- | :--- | :--- |
-| `packageName` | `String` | 目标应用包名（`system`/`android` 约定见 ModuleUtil.getScopeList） |
-| `userId` | `int` | Android 用户 id（uid / PER_USER_RANGE） |
+> 旧名 `UserInfo` 与平台隐藏类 `android.content.pm.UserInfo` 重名。只留两个字段是刻意的：平台类型还有 flags、创建时间、配置组、图标路径，管理器都不读。
 
-管理器 UI 层在 `ScopeAdapter.ApplicationWithEquals` 中继承此类并补充 `equals`/`hashCode`，以便放进 Set 做作用域集合运算；写回 IPC 时转回 `Application` 列表（见 `ConfigManager.setModuleScope`）。
+## ModuleLoadFailure
 
----
+用户打开了、但框架加载不了的一个模块，以及原因。
 
-## UserInfo
+| 字段 | 说明 |
+| :--- | :--- |
+| `packageName` | 模块 app 包名 |
+| `reason` | `MODULE_LOAD_NO_APK=1` / `MODULE_LOAD_UNUSABLE=2` / `MODULE_LOAD_UNSUPPORTED_API=3`。**永不为 0**——0 是未写入的 parcel 会读到的值，留着不占用就能让"Daemon 没回答"不被当成一个诊断 |
 
-> 📂 [`services/manager-service/src/main/aidl/org/lsposed/lspd/models/UserInfo.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/manager-service/src/main/aidl/org/lsposed/lspd/models/UserInfo.aidl)
-
-一个 Android 用户的精简表示，用于多用户场景下列出可用用户、按用户分 tab 展示模块。
-
-```aidl
-package org.lsposed.lspd.models;
-
-parcelable UserInfo {
-    int id;
-    String name;
-}
-```
-
-| 字段 | 类型 | 含义 |
-| :--- | :--- | :--- |
-| `id` | `int` | Android 用户 id |
-| `name` | `String` | 用户显示名 |
-
-由 `ConfigManager.getUsers()` 返回，被 `ModuleUtil` 缓存、`ModulesFragment` 用作 tab 标签与「安装到其他用户」菜单项。
-
-## 数据流全景
-
-```mermaid
-flowchart LR
-    subgraph 管理侧
-        APP["管理器 UI"]
-        APP -->|"List<Application>"| MS["ILSPManagerService"]
-        APP -->|"List<UserInfo>"| MS
-    end
-    subgraph 注入侧
-        DAEMON["Daemon"]
-        DAEMON -->|"Module (含 PreLoadedApk)"| ZG["Zygote/被注入进程"]
-        ZG -.SharedMemory DEX.-> APP2["被注入应用"]
-    end
-    MS -.持久化作用域.-> DAEMON
-    DAEMON -.读取作用域决定注入哪些模块.-> DAEMON
-
-    classDef ui fill:#143a4a,stroke:#4fb3d8,color:#bff0f5
-    classDef ipc fill:#0e3a36,stroke:#3dd8c8,color:#bff5ec
-    classDef proc fill:#1a2030,stroke:#6b7689,color:#cdd6e3
-    class APP class ui
-    class MS,DAEMON class ipc
-    class ZG,APP2 class proc
-```
+只有失败被描述；不在列表里就是其余所有模块的答案（已加载，或本就关闭）。
 
 ## 相关
 
-- [AIDL 接口索引](./index) — 使用这些模型的接口契约
-- [ILSPManagerService](./ilspmanagerservice) — `Application`/`UserInfo` 的载体接口
-- [ILSPApplicationService](./ilspapplicationservice) — `Module`/`PreLoadedApk` 的载体接口
-- [app · ConfigManager](../classes/app/config-manager) — 管理侧使用 `Application`/`UserInfo`
-- [app · ScopeAdapter](../classes/app/scope-adapter) — `ApplicationWithEquals` 继承 `Application`
+- [索引](./) · [IVectorDaemon](./ivectordaemon) · [IFrameworkService](./iframeworkservice)

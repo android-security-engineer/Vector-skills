@@ -54,9 +54,9 @@ private fun performCacheUpdate()
 
 ```kotlin
 fun isManager(uid: Int): Boolean
-fun getModulesForProcess(processName: String, uid: Int): List<Module>
+fun getModulesForProcess(processName: String, uid: Int): List<LoadedModule>
 fun getModuleByUid(uid: Int): Module?
-fun getModulesForSystemServer(): List<Module>
+fun getModulesForSystemServer(): List<LoadedModule>
 fun getModuleApkPath(info: ApplicationInfo): String?
 fun getInstalledModules(): List<ApplicationInfo>
 fun shouldSkipProcess(scope: ProcessScope): Boolean

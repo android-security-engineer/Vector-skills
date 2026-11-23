@@ -99,7 +99,7 @@ graph TD
 | `AttributionSource` | Android 11+ 权限归因 |
 | `PackageManager` · `IPackageManager` · `PackageInfo` · `ApplicationInfo` | 包查询与管理 |
 | `PackageInstaller` · `IPackageInstaller` · `VersionedPackage` | 包安装 |
-| `ParceledListSlice` · `BaseParceledListSlice` | 跨进程大列表传递（`ILSPManagerService` 返回类型） |
+| `ParceledListSlice` · `BaseParceledListSlice` | 跨进程大列表传递（`IManagerService` 返回类型） |
 | `PackageParser` · `ResolveInfo` · `UserInfo` | 解析/查询/用户 |
 
 ### android.content.res — 资源

@@ -29,7 +29,7 @@
 | 术语 | 释义 | 在 Vector 中的角色 |
 | :--- | :--- | :--- |
 | **Binder** | Android 的核心 IPC 机制，进程间通信的底层管道 | Vector 不注册标准服务，而是劫持 Binder 事务搭便车 |
-| **AIDL** (Android Interface Definition Language) | 定义跨进程服务接口的语言 | Vector 的服务契约（如 `IDaemonService`）用 AIDL 定义 |
+| **AIDL** (Android Interface Definition Language) | 定义跨进程服务接口的语言 | Vector 的服务契约（如 `IVectorDaemon`）用 AIDL 定义 |
 | **ServiceManager** | Android 的服务注册中心，服务按名字注册并可被枚举 | Vector 故意不向它注册任何服务，避免被发现 |
 | **execTransact** | `android.os.Binder` 的 native 方法，所有 Binder 事务的入口 | Vector 用 `SetTableOverride` hook 它，截获特定事务码 |
 | **_VEC** | Vector 的自定义 Binder 事务码（`kBridgeTransactionCode`） | 仅匹配此码的事务被劫持到 `BridgeService`，其余原样放行 |

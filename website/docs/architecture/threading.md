@@ -138,7 +138,7 @@ graph LR
 
 ## system_server 线程
 
-system_server 的标准 Binder 线程池负责处理事务。Vector 在此之上加了 `BridgeService`——当 `_VEC` 事务码到达时，在 Binder 线程上执行中转逻辑（转发给 Daemon、写回 ApplicationService Binder）。
+system_server 的标准 Binder 线程池负责处理事务。Vector 在此之上加了 `BridgeService`——当 `_VEC` 事务码到达时，在 Binder 线程上执行中转逻辑（转发给 Daemon、写回 IFrameworkService Binder）。
 
 - 不额外开线程，复用 system_server 已有线程池。
 - 中转逻辑轻量（转发 + parcel 读写），不阻塞。
@@ -146,7 +146,7 @@ system_server 的标准 Binder 线程池负责处理事务。Vector 在此之上
 
 ### system_server ↔ Daemon 的线程交互
 
-Daemon 主动投递主 Binder 时，事务在 system_server 的某个 Binder 线程上被 `BridgeService.execTransact` 截获；此后应用发 `GET_BINDER`，system_server 的另一个 Binder 线程调 Daemon 的 `requestApplicationService`（这次是跨进程 Binder，落在 Daemon 的 Binder 线程池）：
+Daemon 主动投递主 Binder 时，事务在 system_server 的某个 Binder 线程上被 `BridgeService.execTransact` 截获；此后应用发 `GET_BINDER`，system_server 的另一个 Binder 线程调 Daemon 的 `attachProcess`（这次是跨进程 Binder，落在 Daemon 的 Binder 线程池）：
 
 ```mermaid
 sequenceDiagram
@@ -159,14 +159,14 @@ sequenceDiagram
 
     VD->>SS1: transact(_VEC, SEND_BINDER)
     SS1->>BS: execTransact (JNI hook)
-    BS->>BS: receiveFromBridge 缓存 IDaemonService
+    BS->>BS: receiveFromBridge 缓存 IVectorDaemon
     BS-->>VD: reply
     Note over APP: 应用启动
     APP->>SS1: transact(_VEC, GET_BINDER)
     SS1->>BS: execTransact
-    BS->>DBP: service.requestApplicationService (跨进程)
+    BS->>DBP: service.attachProcess (跨进程)
     DBP->>DBP: 读 DaemonState 无锁
-    DBP-->>BS: ApplicationService Binder
+    DBP-->>BS: IFrameworkService Binder
     BS-->>APP: reply 写回 Binder
 ```
 

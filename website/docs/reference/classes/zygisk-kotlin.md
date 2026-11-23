@@ -58,7 +58,7 @@ graph TD
     classDef cond fill:#3a2a10,stroke:#e8a838,color:#ffd9b0
 ```
 
-`binder` 经 `ILSPApplicationService.Stub.asInterface` 包装为 app service 传入 `Startup.initXposed`。寄生管理器进程跳过标准 Xposed 模块加载（`return`），其余进程走 `Startup.bootstrapXposed`。
+`binder` 经 `IFrameworkService.Stub.asInterface` 包装为 app service 传入 `Startup.initXposed`。寄生管理器进程跳过标准 Xposed 模块加载（`return`），其余进程走 `Startup.bootstrapXposed`。
 
 ### 判定管理器类型
 
@@ -84,7 +84,7 @@ if (niceName == BuildConfig.ManagerPackageName) {
 fun start(): Boolean
 ```
 
-经 `VectorServiceClient.requestInjectedManagerBinder` 取管理器 APK 的 `ParcelFileDescriptor` 与 manager service binder，`detachFd` 拿到 fd 后调 `hookForManager` 安装全部 hook。失败返回 `false` 回退标准 bootstrap。
+经 `VectorServiceClient.openManagerApk` 取管理器 APK 的 `ParcelFileDescriptor` 与 manager service binder，`detachFd` 拿到 fd 后调 `hookForManager` 安装全部 hook。失败返回 `false` 回退标准 bootstrap。
 
 ### getManagerPkgInfo
 

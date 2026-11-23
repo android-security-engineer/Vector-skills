@@ -69,7 +69,7 @@ sequenceDiagram
 这样系统以为在启动 shell，实际加载的是管理器。
 
 > [!TIP]
-> 类名按 SDK 分支探查：Android 12+ 用 `com.android.server.wm.ActivityTaskSupervisor`，10–11 用 `ActivityStackSupervisor`（wm 包），8.1–9 用同名类（am 包）。见 [ParasiticManagerSystemHooker.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/ParasiticManagerSystemHooker.kt)。重定向前还调 `BridgeService.getService()?.preStartManager()` 给 Daemon 打"待启动"标记，让后续 `requestApplicationService` 知道这是寄生管理器而非普通 shell。
+> 类名按 SDK 分支探查：Android 12+ 用 `com.android.server.wm.ActivityTaskSupervisor`，10–11 用 `ActivityStackSupervisor`（wm 包），8.1–9 用同名类（am 包）。见 [ParasiticManagerSystemHooker.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/ParasiticManagerSystemHooker.kt)。重定向前还调 `BridgeService.getService()?.preStartManager()` 给 Daemon 打"待启动"标记，让后续 `attachProcess` 知道这是寄生管理器而非普通 shell。
 
 ### 2. 应用宿主劫持
 
@@ -99,12 +99,12 @@ graph TD
 
 ### 身份移植的 7 个 Hook 点
 
-[ParasiticManagerHooker.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/ParasiticManagerHooker.kt) 的 `hookForManager` 注册了 7 个 hook，构成完整的身份伪造链。入口 `start()` 先经 `VectorServiceClient.requestInjectedManagerBinder` 拿到管理器 APK 的 `ParcelFileDescriptor`（`managerFd = pfd.detachFd()`）和 `ILSPManagerService` Binder：
+[ParasiticManagerHooker.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/ParasiticManagerHooker.kt) 的 `hookForManager` 注册了 7 个 hook，构成完整的身份伪造链。入口 `start()` 先经 `VectorServiceClient.openManagerApk` 拿到管理器 APK 的 `ParcelFileDescriptor`（`managerFd = pfd.detachFd()`）和 `IManagerService` Binder：
 
 | # | Hook 点 | 作用 |
 | :--- | :--- | :--- |
 | 1 | `ActivityThread.handleBindApplication`（before） | 从 `AppBindData.appInfo` 取宿主 ApplicationInfo，构造混合 PkgInfo（管理器代码 + 宿主路径/UID），替换 `appInfo` 字段 |
-| 2 | `LoadedApk.getClassLoader`（after） | 校验 `mApplicationInfo == managerAppInfo` 后，若 DEX 不在 `getDexPaths()` 里则 `addDexPath`，再 `sendBinderToManager` 把 `ILSPManagerService` 注入管理器 `Constants` 类，注入完即 `unhook` |
+| 2 | `LoadedApk.getClassLoader`（after） | 校验 `mApplicationInfo == managerAppInfo` 后，若 DEX 不在 `getDexPaths()` 里则 `addDexPath`，再 `sendBinderToManager` 把 `IManagerService` 注入管理器 `Constants` 类，注入完即 `unhook` |
 | 3 | `ActivityClientRecord` 全构造器 / `scheduleLaunchActivity` | 把 `Intent.component` 重定向到 `MainActivity`，并从 `states`/`persistentStates` 静态映射重注入 Bundle |
 | 4 | `ActivityThread.handleReceiver`（替换） | 宿主的 BroadcastReceiver 与管理器无关，直接 `PendingResult.finish()` 吞掉 |
 | 5 | `ActivityThread.installProvider`（before） | 给管理器 ContentProvider 造一个 `.origin` 后缀的伪 ContextImpl，绕过 `info.applicationInfo.packageName` 校验 |
@@ -157,7 +157,7 @@ graph LR
 | ContentProvider 安装失败 | 拦截 `installProvider` 注入伪造上下文 |
 | 网络访问被拒 | `preAppSpecialize` 注入 `GID_INET` |
 | 宿主被冻结/清理 | 加入电池优化白名单或重新发通知 |
-| 管理器 APK 被篡改 | `requestInjectedManagerBinder` 投递前 `InstallerVerifier.verifyInstallerSignature` 校验 |
+| 管理器 APK 被篡改 | `openManagerApk` 投递前 `InstallerVerifier.verifyInstallerSignature` 校验 |
 | 管理器进程崩溃残留 | `ManagerGuard` 死亡回调清 `guard` 引用 |
 | SDK≤28 无法经 FD 解析 APK | 复制到宿主 cache 再 `getPackageArchiveInfo` |
 
@@ -165,7 +165,7 @@ graph LR
 
 [InstallerVerifier.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/InstallerVerifier.kt) 用 `com.android.apksig.ApkVerifier`（`setMinCheckedPlatformVersion(27)`）校验管理器 APK 签名，并比对主证书 `SignInfo.CERTIFICATE` 字节数组——该常量由 [daemon/build.gradle.kts](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/build.gradle.kts) 的 `generateSignInfo` 任务从 `signingConfig` 证书提取、编译期生成。校验在两处触发：
 
-- `ApplicationService.requestInjectedManagerBinder`：投递管理器 APK FD 前校验。
+- `FrameworkService.openManagerApk`：投递管理器 APK FD 前校验。
 - `ConfigCache.updateManager`：缓存管理器 UID 时校验安装路径。
 
 任何一处签名不符都抛 `IOException`，管理器拒绝加载——防止被替换的 APK 借寄生通道执行。

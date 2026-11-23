@@ -51,7 +51,7 @@ sequenceDiagram
     APP->>SS: _VEC(GET_BINDER) + 进程名 + 心跳
     SS->>DAEMON: 转发 UID/PID/心跳
     DAEMON->>DAEMON: 核对作用域
-    DAEMON-->>APP: ApplicationService Binder
+    DAEMON-->>APP: IFrameworkService Binder
 
     Note over APP,ART: ③ ART 阶段：在应用内引导框架并 Hook
     APP->>DAEMON: 拉取框架 DEX（SharedMemory）+ 模块列表

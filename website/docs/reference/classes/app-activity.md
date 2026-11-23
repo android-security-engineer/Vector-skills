@@ -1,7 +1,11 @@
 # app · ui/activity 包
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ui/activity/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/activity/)（含 [`ui/activity/base/`](https://github.com/android-security-engineer/Vector-skills/blob/master/ui/activity/base/)）
+> 📂 [`app/src/main/java/org/lsposed/manager/ui/activity/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/activity/)（含 [`ui/activity/base/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/activity/base/)）
 > 🟦 管理器的 Activity 层：单 Activity 入口 + 主题基类
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 包职责
 

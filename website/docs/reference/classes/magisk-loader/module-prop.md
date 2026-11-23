@@ -33,7 +33,7 @@ updateJson=https://raw.githubusercontent.com/JingMatrix/LSPosed/master/zygisk/up
 
 ## updateJson 联动
 
-`updateJson` 指向一个 JSON，Magisk Manager 据此检查更新。Vector 的更新元数据结构见 `magisk-loader/update/zygisk.json`：
+`updateJson` 指向一个 JSON，Magisk Manager 据此检查更新。Vector 的更新元数据结构见 `zygisk/update.json`：
 
 ```json
 {

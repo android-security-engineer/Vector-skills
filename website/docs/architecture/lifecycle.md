@@ -101,8 +101,8 @@ dummy Binder 是 Java 对象。若不保活，GC 随时可能回收它，Binder 
 
 心跳在两阶段注入里都建立：
 
-- **阶段 1（system_server）**：`postServerSpecialize` 生成 dummy Binder，Daemon 经 `SEND_BINDER` 保存主 `IDaemonService` Binder 的同时，`system_server` 也交出自己的心跳。Daemon 链接 `DeathRecipient`。
-- **阶段 2（用户应用）**：`postAppSpecialize` 发 `_VEC(GET_BINDER)`，附带进程名 + 新分配的心跳 `BBinder`。`system_server` 内的 Trap 截获，把应用 UID/PID/心跳转发给 Daemon。Daemon 核对作用域、批准后返回 `ApplicationService` Binder，并链接该心跳的 `DeathRecipient`。
+- **阶段 1（system_server）**：`postServerSpecialize` 生成 dummy Binder，Daemon 经 `SEND_BINDER` 保存主 `IVectorDaemon` Binder 的同时，`system_server` 也交出自己的心跳。Daemon 链接 `DeathRecipient`。
+- **阶段 2（用户应用）**：`postAppSpecialize` 发 `_VEC(GET_BINDER)`，附带进程名 + 新分配的心跳 `BBinder`。`system_server` 内的 Trap 截获，把应用 UID/PID/心跳转发给 Daemon。Daemon 核对作用域、批准后返回 `FrameworkService` Binder，并链接该心跳的 `DeathRecipient`。
 
 ```mermaid
 graph TD
@@ -115,7 +115,7 @@ graph TD
         A2["_VEC(GET_BINDER) 带心跳"]:::step
         A3["system_server Trap 截获转发"]:::step
         A4["Daemon 核对作用域 + 链接 DeathRecipient"]:::step
-        A5["返回 ApplicationService Binder"]:::step
+        A5["返回 IFrameworkService Binder"]:::step
     end
     S1 --> S2
     A1 --> A2 --> A3 --> A4 --> A5
@@ -131,7 +131,7 @@ graph TD
 | 进程作用域缓存 | 从 `DaemonState` 视图移除该 PID |
 | 模块列表句柄 | 释放为该进程实例化的模块引用 |
 | 偏好差分订阅 | 取消该进程的偏好推送 |
-| ApplicationService Binder | 失效，应用侧调用即返回死亡错误 |
+| IFrameworkService Binder | 失效，应用侧调用即返回死亡错误 |
 
 因 `DaemonState` 不可变、读路径无锁（见 [Daemon 并发模型](./concurrency)），清理走写路径：后台协程构建新 `DaemonState` 并原子交换引用，不影响正在服务其它进程的 IPC 线程。
 

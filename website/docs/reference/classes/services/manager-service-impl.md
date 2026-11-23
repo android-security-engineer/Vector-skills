@@ -1,13 +1,13 @@
-# 🧰 ILSPManagerService · daemon 端实现
+# 🧰 IManagerService · daemon 端实现
 
-`ManagerService` 实现 `ILSPManagerService`，是管理器 App 调用的全套管理 API：模块启停、作用域读写、日志、安装卸载、系统查询。
+`ManagerService` 实现 `IManagerService`，是管理器 App 调用的全套管理 API：模块启停、作用域读写、日志、安装卸载、系统查询。
 
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt)
-> 📡 services AIDL · `ILSPManagerService`
+> 📡 services AIDL · `IManagerService`
 
 ## 职责
 
-[`object ManagerService : ILSPManagerService.Stub()`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt#L43) 是管理器面板背后的服务端。它代理 `ModuleDatabase`、`PreferenceStore`、`ConfigCache`、`LogcatMonitor` 等数据层，并持有寄生管理器的生命周期守卫。
+[`object ManagerService : IManagerService.Stub()`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt#L43) 是管理器面板背后的服务端。它代理 `ModuleDatabase`、`PreferenceStore`、`ConfigCache`、`LogcatMonitor` 等数据层，并持有寄生管理器的生命周期守卫。
 
 ## 核心方法
 
@@ -24,7 +24,7 @@
 
 ```mermaid
 classDiagram
-    class ILSPManagerService_Stub {
+    class IManagerService_Stub {
         <<AIDL Stub>>
     }
     class ManagerService {
@@ -55,7 +55,7 @@ classDiagram
         +connected(name,service,dead)
     }
 
-    ILSPManagerService_Stub <|-- ManagerService : extends
+    IManagerService_Stub <|-- ManagerService : extends
     ManagerService "1" o-- "0..1 ManagerGuard" : guard
     IBinder_DeathRecipient <|.. ManagerGuard : implements
     ManagerGuard --> IServiceConnection_stub : XspaceWorkaround
@@ -159,4 +159,4 @@ sequenceDiagram
 - 应用侧服务见 [application-service-impl](./application-service-impl)
 - 数据层见 [reference/classes/daemon/config-cache](../daemon/config-cache)
 - 日志监控见 [reference/classes/daemon/logcat-monitor](../daemon/logcat-monitor)
-- AIDL 契约见 [reference/aidl/ilspmanagerservice](../../aidl/ilspmanagerservice)
+- AIDL 契约见 [reference/aidl/imanagerservice](../../aidl/imanagerservice)

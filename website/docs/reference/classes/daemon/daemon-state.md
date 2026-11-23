@@ -24,7 +24,7 @@ data class DaemonState(
     val managerUid: Int = -1,
     val miscPath: Path? = null,
     val modules: Map<String, Module> = emptyMap(),
-    val scopes: Map<ProcessScope, List<Module>> = emptyMap(),
+    val scopes: Map<ProcessScope, List<LoadedModule>> = emptyMap(),
 )
 ```
 
@@ -91,7 +91,7 @@ flowchart TD
     C --> D["requestCacheUpdate"]
     D --> E["performCacheUpdate"]
     E --> F["DaemonState 原子替换"]
-    F --> G["ApplicationService 读取"]
+    F --> G["FrameworkService 读取"]
 
     classDef vec fill:#0e3a36,stroke:#3dd8c8,color:#fff
     classDef hot fill:#3a2a10,stroke:#e8a838,color:#fff

@@ -1,18 +1,18 @@
 # daemon · 入口与主服务
 
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/)（根目录文件）
-> 🚀 进程入口·主 `IDaemonService`·CLI 客户端
+> 🚀 进程入口·主 `IVectorDaemon`·CLI 客户端
 
 ## 包职责
 
-根目录三个文件构成 Daemon 的启动与对外骨架：`VectorDaemon` 是经 `app_process` 引导的进程入口，负责初始化所有子系统并向 system_server 注入桥接 binder；`VectorService` 是注入后的主 `IDaemonService` 实现，接收 system_server 上下文、注册 OS 广播与 UID 观察者、分发各类系统事件；`Cli.kt` 是独立的 CLI 客户端进程，经本地 socket 与 daemon 通信。
+根目录三个文件构成 Daemon 的启动与对外骨架：`VectorDaemon` 是经 `app_process` 引导的进程入口，负责初始化所有子系统并向 system_server 注入桥接 binder；`VectorService` 是注入后的主 `IVectorDaemon` 实现，接收 system_server 上下文、注册 OS 广播与 UID 观察者、分发各类系统事件；`Cli.kt` 是独立的 CLI 客户端进程，经本地 socket 与 daemon 通信。
 
 ## 文件清单
 
 | 文件 | 说明 |
 | :--- | :--- |
 | [`VectorDaemon`](#vectordaemon) | 进程入口 object，启动子系统、注入桥接、处理 system_server 崩溃 |
-| [`VectorService`](#vectorservice) | `IDaemonService` 实现，系统事件分发中枢 |
+| [`VectorService`](#vectorservice) | `IVectorDaemon` 实现，系统事件分发中枢 |
 | [`Cli.kt`](#clikt) | CLI 客户端：IPC 数据模型、传输、格式化、picocli 命令 |
 
 ```mermaid
@@ -22,7 +22,7 @@ graph TD
     ENV["环境守护启动<br/>LogcatMonitor/Dex2OatServer/CliSocketServer"]:::env
     WAIT["waitForSystemService<br/>package/activity/user/appops"]:::wait
     BRIDGE["sendToBridge<br/>注入 VectorService 到 system_server"]:::bridge
-    VS["VectorService<br/>IDaemonService"]:::svc
+    VS["VectorService<br/>IVectorDaemon"]:::svc
     SS["system_server"]:::sys
 
     MAIN --> LOCK
@@ -31,7 +31,7 @@ graph TD
     WAIT --> BRIDGE
     BRIDGE --> VS
     VS -.被注入.-> SS
-    SS -.dispatchSystemServerContext<br/>requestApplicationService.-> VS
+    SS -.dispatchSystemServerContext<br/>attachProcess.-> VS
 
     classDef entry fill:#0e3a36,stroke:#3dd8c8,color:#bff5ec
     classDef io fill:#2a1a3a,stroke:#a878e8,color:#e0c8ff
@@ -119,7 +119,7 @@ fun restartSystemServer()
 
 ## VectorService
 
-`object VectorService : IDaemonService.Stub()` — 注入到 system_server 的主服务，承担系统事件分发中枢职责。
+`object VectorService : IVectorDaemon.Stub()` — 注入到 system_server 的主服务，承担系统事件分发中枢职责。
 
 ### 状态
 
@@ -136,13 +136,13 @@ override fun dispatchSystemServerContext(appThread: IBinder?, activityToken: IBi
 
 填充 `SystemContext.appThread`（`IApplicationThread.Stub.asInterface`）与 `SystemContext.token`，随后 `registerReceivers()`。`isLateInject` 时强制 `dispatchBootCompleted()`。
 
-### requestApplicationService
+### attachProcess
 
 ```kotlin
-override fun requestApplicationService(uid, pid, processName, heartBeat): ILSPApplicationService?
+override fun attachProcess(uid, pid, processName, heartBeat): IFrameworkService?
 ```
 
-仅接受 `callingUid == 1000`；已注册则返回 null；先尝试 `ManagerService.tryRegisterManagerProcess`，否则 `ConfigCache.shouldSkipProcess` 决定是否跳过；最终经 `ApplicationService.registerHeartBeat` 返回 `ApplicationService`。
+仅接受 `callingUid == 1000`；已注册则返回 null；先尝试 `ManagerService.tryRegisterManagerProcess`，否则 `ConfigCache.shouldSkipProcess` 决定是否跳过；最终经 `FrameworkService.registerHeartBeat` 返回 `FrameworkService`。
 
 ### preStartManager
 

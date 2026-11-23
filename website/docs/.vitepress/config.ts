@@ -255,7 +255,8 @@ export default withMermaid(
           collapsed: false,
           items: [
             { text: '索引', link: '/reference/modules/' },
-            { text: '🟦 app 管理器', link: '/reference/modules/app' },
+            { text: '🟦 manager 管理器', link: '/reference/modules/manager' },
+            { text: '🎨 manager-ui 共享 UI', link: '/reference/modules/manager-ui' },
             { text: '🛰️ daemon 守护进程', link: '/reference/modules/daemon' },
             { text: '🧬 zygisk 注入引擎', link: '/reference/modules/zygisk' },
             { text: '⚙️ native 原生库', link: '/reference/modules/native' },
@@ -276,7 +277,17 @@ export default withMermaid(
           items: [
             { text: '索引', link: '/reference/classes/' },
             {
-              text: 'app 🟦',
+              text: 'manager 🟦',
+              collapsed: false,
+              items: [
+                { text: ' 入口与握手', link: '/reference/classes/manager-entry' },
+                { text: ' ipc', link: '/reference/classes/manager-ipc' },
+                { text: ' data', link: '/reference/classes/manager-data' },
+                { text: ' ui', link: '/reference/classes/manager-ui-screens' }
+              ]
+            },
+            {
+              text: 'app 🟦（v2.2 已移除）',
               collapsed: true,
               items: [
                 { text: ' adapters', link: '/reference/classes/app-adapters' },
@@ -544,12 +555,13 @@ export default withMermaid(
           collapsed: false,
           items: [
             { text: '索引', link: '/reference/aidl/' },
-            { text: 'IDaemonService', link: '/reference/aidl/idaemonservice' },
-            { text: 'ILSPApplicationService', link: '/reference/aidl/ilspapplicationservice' },
-            { text: 'ILSPInjectedModuleService', link: '/reference/aidl/ilspinjectedmoduleservice' },
-            { text: 'ILSPSystemServerService', link: '/reference/aidl/ilspsystemserverservice' },
-            { text: 'ILSPManagerService', link: '/reference/aidl/ilspmanagerservice' },
+            { text: 'IVectorDaemon', link: '/reference/aidl/ivectordaemon' },
+            { text: 'IFrameworkService', link: '/reference/aidl/iframeworkservice' },
+            { text: 'IModuleService', link: '/reference/aidl/imoduleservice' },
+            { text: 'IProcessChannel', link: '/reference/aidl/iprocesschannel' },
             { text: 'IRemotePreferenceCallback', link: '/reference/aidl/iremotepreferencecallback' },
+            { text: 'IManagerService', link: '/reference/aidl/imanagerservice' },
+            { text: 'IFrameworkInstallReceiver', link: '/reference/aidl/iframeworkinstallreceiver' },
             { text: '🧩 数据模型', link: '/reference/aidl/models' }
           ]
         }

@@ -1,7 +1,11 @@
 # 🚀 WelcomeDialog · 模糊背景对话框
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ui/dialog/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/)
+> 📂 [`app/src/main/java/org/lsposed/manager/ui/dialog/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/)
 > 🟦 app 模块 · 首次进入欢迎弹窗与模糊背景构建器
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 包职责
 

@@ -8,7 +8,7 @@
 
 ## 机制
 
-Vector 的 `VectorRemotePreferences` 实现 `SharedPreferences`，底层经 `ILSPInjectedModuleService.requestRemotePreferences` 注册一个 `IRemotePreferenceCallback` Stub。Daemon 持有回调集合，配置变更时调 `onUpdate(Bundle)` 推送 diff。
+Vector 的 `VectorRemotePreferences` 实现 `SharedPreferences`，底层经 `IModuleService.requestRemotePreferences` 注册一个 `IRemotePreferenceCallback` Stub。Daemon 持有回调集合，配置变更时调 `onUpdate(Bundle)` 推送 diff。
 
 ```mermaid
 sequenceDiagram
@@ -28,7 +28,7 @@ sequenceDiagram
 
 ```kotlin
 // 经典：通过注入的 service 句柄请求
-val service = /* 框架注入的 ILSPInjectedModuleService 句柄 */
+val service = /* 框架注入的 IModuleService 句柄 */
 val prefs = VectorRemotePreferences(service, "main_config")
 // VectorRemotePreferences 构造时即注册 callback 并拉取初始快照
 ```

@@ -1,11 +1,11 @@
 # 🧰 ManagerService
 
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt)
-> 🟦 daemon 模块 · `ILSPManagerService` 实现
+> 🟦 daemon 模块 · `IManagerService` 实现
 
 ## 类职责
 
-`object ManagerService : ILSPManagerService.Stub()` 是 daemon 暴露给**管理器 UI** 的服务。覆盖模块启用/禁用、作用域管理、verbose 日志、包查询、卸载安装、SELinux/dex2oat 状态、隐藏图标、寄生管理器引导、自动包含等全部管理操作。同时维护寄生管理器进程的注册与生命周期守卫 `ManagerGuard`。
+`object ManagerService : IManagerService.Stub()` 是 daemon 暴露给**管理器 UI** 的服务。覆盖模块启用/禁用、作用域管理、verbose 日志、包查询、卸载安装、SELinux/dex2oat 状态、隐藏图标、寄生管理器引导、自动包含等全部管理操作。同时维护寄生管理器进程的注册与生命周期守卫 `ManagerGuard`。
 
 ## ManagerGuard · 进程守卫
 

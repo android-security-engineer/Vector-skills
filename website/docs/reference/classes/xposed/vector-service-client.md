@@ -1,17 +1,17 @@
 # 📡 VectorServiceClient · Daemon 客户端
 
 > 📂 [`xposed/src/main/kotlin/org/matrix/vector/impl/core/VectorServiceClient.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/xposed/src/main/kotlin/org/matrix/vector/impl/core/VectorServiceClient.kt)
-> 🟦 xposed 模块 · 应用进程侧的 `ILSPApplicationService` 单例代理
+> 🟦 xposed 模块 · 应用进程侧的 `IFrameworkService` 单例代理
 
 ## 类职责
 
-`object VectorServiceClient : ILSPApplicationService, IBinder.DeathRecipient` 是应用进程持有的、对 daemon 端 `ApplicationService` 的**单例 Binder 代理**。它封装模块列表查询、prefs 路径获取、寄生管理器 binder 请求等 IPC，所有调用都用 `runCatching` 包裹并在 binder 死亡时安全返回默认值。`init` 注册 `linkToDeath`，`binderDied` 时清理引用。
+`object VectorServiceClient : IFrameworkService, IBinder.DeathRecipient` 是应用进程持有的、对 daemon 端 `FrameworkService` 的**单例 Binder 代理**。它封装模块列表查询、prefs 路径获取、寄生管理器 binder 请求等 IPC，所有调用都用 `runCatching` 包裹并在 binder 死亡时安全返回默认值。`init` 注册 `linkToDeath`，`binderDied` 时清理引用。
 
 ## 关键字段
 
 | 字段 | 类型 | 含义 |
 | :--- | :--- | :--- |
-| `service` | `ILSPApplicationService?` | 远端服务代理（私有） |
+| `service` | `IFrameworkService?` | 远端服务代理（私有） |
 | `processName` | `String` | 当前进程名（私有 set） |
 
 ## 方法签名
@@ -19,14 +19,14 @@
 ```kotlin
 // 初始化：绑定服务代理 + linkToDeath
 @Synchronized
-fun init(appService: ILSPApplicationService?, niceName: String)
+fun init(appService: IFrameworkService?, niceName: String)
 
 // IPC 包装（均 runCatching，失败返回默认）
 override fun isLogMuted(): Boolean
-override fun getLegacyModulesList(): List<Module>
-override fun getModulesList(): List<Module>
+override fun getLegacyModules(): List<LoadedModule>
+override fun getModules(): List<LoadedModule>
 override fun getPrefsPath(packageName: String): String?
-override fun requestInjectedManagerBinder(binder: List<IBinder>): ParcelFileDescriptor?
+override fun openManagerApk(binder: List<IBinder>): ParcelFileDescriptor?
 
 override fun asBinder(): IBinder?
 
@@ -41,10 +41,10 @@ override fun binderDied()
 | 方法 | 远端调用 | 失败默认值 | 用途 |
 | :--- | :--- | :--- | :--- |
 | `isLogMuted` | `service.isLogMuted` | `false` | 判断日志是否静默 |
-| `getLegacyModulesList` | `service.legacyModulesList` | `emptyList()` | 取 legacy 模块清单 |
-| `getModulesList` | `service.modulesList` | `emptyList()` | 取现代模块清单 |
+| `getLegacyModules` | `service.legacyModules` | `emptyList()` | 取 legacy 模块清单 |
+| `getModules` | `service.modules` | `emptyList()` | 取现代模块清单 |
 | `getPrefsPath` | `service.getPrefsPath(pkg)` | `null` | 取模块 prefs 文件路径 |
-| `requestInjectedManagerBinder` | `service.requestInjectedManagerBinder(binders)` | `null` | 寄生管理器请求注入 binder，返回 ParcelFileDescriptor |
+| `openManagerApk` | `service.openManagerApk(binders)` | `null` | 寄生管理器请求注入 binder，返回 ParcelFileDescriptor |
 
 ## 容错设计
 
@@ -57,7 +57,7 @@ override fun binderDied()
 
 ```mermaid
 flowchart TD
-    A["ApplicationService.registerHeartBeat"] --> B["VectorServiceClient.init"]
+    A["FrameworkService.registerHeartBeat"] --> B["VectorServiceClient.init"]
     B --> C["linkToDeath"]
     C --> D["就绪: 模块加载/prefs/binder"]
     E["daemon 端 binder 死亡"] --> F["binderDied"]
@@ -75,9 +75,9 @@ flowchart TD
 
 ## 集成要点
 
-- `init` 在 `ApplicationService.registerHeartBeat` 成功后由框架调用，`niceName` 即当前进程名，模块通过 `module.service` 间接使用此客户端；
-- 模块列表查询 `getModulesList`/`getLegacyModulesList` 每次都走 IPC，daemon 端返回的是当前进程作用域内的快照，不缓存；
-- `requestInjectedManagerBinder` 用于寄生管理器场景：daemon 把管理器 binder 注入到目标进程，返回的 `ParcelFileDescriptor` 是跨进程传递句柄；
+- `init` 在 `FrameworkService.registerHeartBeat` 成功后由框架调用，`niceName` 即当前进程名，模块通过 `module.service` 间接使用此客户端；
+- 模块列表查询 `getModules`/`getLegacyModules` 每次都走 IPC，daemon 端返回的是当前进程作用域内的快照，不缓存；
+- `openManagerApk` 用于寄生管理器场景：daemon 把管理器 binder 注入到目标进程，返回的 `ParcelFileDescriptor` 是跨进程传递句柄；
 - binder 死亡后所有 IPC 返回默认值，模块装载流程会拿到空模块列表而降级为 no-op，进程本身不崩溃。
 - `TAG = "VectorServiceClient"`，日志经 `org.lsposed.lspd.util.Utils.Log` 输出，与 daemon 端日志同体系便于关联排查。
 - `asBinder` 返回当前代理的 `IBinder`，外部可用其做 `linkToDeath` 二次监听或 `isBinderAlive` 探测。

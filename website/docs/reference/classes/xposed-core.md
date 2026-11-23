@@ -49,7 +49,7 @@ fun init(
     isSystem: Boolean,
     processName: String?,
     appDir: String?,
-    service: ILSPApplicationService?,
+    service: IFrameworkService?,
 )
 
 @JvmStatic
@@ -167,12 +167,12 @@ fun loadModule(module: Module, isSystemServer: Boolean, processName: String): Bo
 
 ## VectorServiceClient
 
-`object VectorServiceClient : ILSPApplicationService, IBinder.DeathRecipient` — 与注入的管理器服务（Daemon）通信的**单例 Binder 客户端**。实现 `ILSPApplicationService` 全部方法，所有调用经 `runCatching` 包裹，远程异常退回安全默认值；并实现 `DeathRecipient` 处理 Binder 死亡。
+`object VectorServiceClient : IFrameworkService, IBinder.DeathRecipient` — 与注入的管理器服务（Daemon）通信的**单例 Binder 客户端**。实现 `IFrameworkService` 全部方法，所有调用经 `runCatching` 包裹，远程异常退回安全默认值；并实现 `DeathRecipient` 处理 Binder 死亡。
 
 ### 状态
 
 ```kotlin
-private var service: ILSPApplicationService?   // 持有的远程服务代理
+private var service: IFrameworkService?   // 持有的远程服务代理
 var processName: String                         // 绑定时记录的进程名（私有 setter）
     private set
 ```
@@ -181,13 +181,13 @@ var processName: String                         // 绑定时记录的进程名�
 
 ```kotlin
 @Synchronized
-fun init(appService: ILSPApplicationService?, niceName: String)
+fun init(appService: IFrameworkService?, niceName: String)
 
 override fun isLogMuted(): Boolean
-override fun getLegacyModulesList(): List<Module>
-override fun getModulesList(): List<Module>
+override fun getLegacyModules(): List<LoadedModule>
+override fun getModules(): List<LoadedModule>
 override fun getPrefsPath(packageName: String): String?
-override fun requestInjectedManagerBinder(binder: List<IBinder>): ParcelFileDescriptor?
+override fun openManagerApk(binder: List<IBinder>): ParcelFileDescriptor?
 override fun asBinder(): IBinder?
 override fun binderDied()
 ```
@@ -195,7 +195,7 @@ override fun binderDied()
 ### 关键设计
 
 - **`init` 幂等且同步**：仅在 `service == null` 且 binder 非空时绑定一次，绑定后 `linkToDeath(this, 0)`。绑定失败回滚 `service = null`。
-- **所有查询容错**：`getModulesList` 等方法用 `runCatching { service?.xxx }.getOrNull() ?: emptyList()`，Binder 死亡时返回空列表而非崩溃。
+- **所有查询容错**：`getModules` 等方法用 `runCatching { service?.xxx }.getOrNull() ?: emptyList()`，Binder 死亡时返回空列表而非崩溃。
 - **`binderDied` 清理**：`unlinkToDeath` 后置 `service = null`，后续调用因 `service` 为空走容错默认值，直到下次 `init` 重绑。
 
 ## 相关

@@ -7,7 +7,7 @@
 
 ## 类职责
 
-`object ObfuscationManager` 是 daemon 的**DEX 混淆门面**，由两个 native 方法支撑：`obfuscateDex` 在共享内存里就地改写 DEX 字符串，`getSignatures` 返回原始→混淆的签名映射。其产出经 `ApplicationService.OBFUSCATION_MAP_TRANSACTION_CODE` 传给 zygisk 端的 `ConfigBridge`，供 `SetupEntryClass` 解析真实类名、`HookBridge` 定位 `BridgeService`。
+`object ObfuscationManager` 是 daemon 的**DEX 混淆门面**，由两个 native 方法支撑：`obfuscateDex` 在共享内存里就地改写 DEX 字符串，`getSignatures` 返回原始→混淆的签名映射。其产出经 `FrameworkService.OBFUSCATION_MAP_TRANSACTION_CODE` 传给 zygisk 端的 `ConfigBridge`，供 `SetupEntryClass` 解析真实类名、`HookBridge` 定位 `BridgeService`。
 
 ## Kotlin 门面
 
@@ -18,7 +18,7 @@ object ObfuscationManager {
 }
 ```
 
-调用点：`FileSystem.getPreloadDex(isDexObfuscateEnabled)` 在混淆开启时调 `obfuscateDex` 改写预加载 DEX；`ApplicationService` 在 `OBFUSCATION_MAP_TRANSACTION_CODE` 事务里调 `getSignatures()`，关闭混淆时回写原始 key（`if (obfuscation) value else key`），保证映射始终为恒等映射。
+调用点：`FileSystem.getPreloadDex(isDexObfuscateEnabled)` 在混淆开启时调 `obfuscateDex` 改写预加载 DEX；`FrameworkService` 在 `OBFUSCATION_MAP_TRANSACTION_CODE` 事务里调 `getSignatures()`，关闭混淆时回写原始 key（`if (obfuscation) value else key`），保证映射始终为恒等映射。
 
 ## 签名表
 
@@ -89,7 +89,7 @@ flowchart TD
     Map -->|未命中| Skip["原 fd 包装返回"]
     Map -->|命中| Slice["slicer 就地改写 strings"]
     Slice --> Out["新 SharedMemory(fd)"]
-    Out --> AS["ApplicationService DEX_TRANSACTION_CODE"]
+    Out --> AS["FrameworkService DEX_TRANSACTION_CODE"]
     AS --> Zygisk["zygisk InMemoryDexClassLoader"]
     GS["getSignatures()"] --> AS2["OBFUSCATION_MAP_TRANSACTION_CODE"]
     AS2 --> CB["ConfigBridge.obfuscation_map"]
@@ -106,6 +106,6 @@ flowchart TD
 
 ## 相关
 
-- [ApplicationService · DEX/OBF 事务码](./application-service)
+- [FrameworkService · DEX/OBF 事务码](./application-service)
 - [ConfigCache · isDexObfuscateEnabled](./daemon-state)
 - zygisk 端消费见 [module-cpp](../zygisk/module-cpp) 与 [ipc-bridge](../zygisk/ipc-bridge)

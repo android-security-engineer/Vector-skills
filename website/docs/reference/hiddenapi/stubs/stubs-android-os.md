@@ -76,7 +76,7 @@ sequenceDiagram
 
 ### Binder
 
-桩实现了 `IBinder` 的全部方法：`transact`/`pingBinder`/`isBinderAlive`/`queryLocalInterface`/`dump`/`dumpAsync`/`linkToDeath`/`unlinkToDeath`/`onTransact`，以及静态 `allowBlocking(IBinder)`。Vector 的 AIDL stub（如 `ILSPManagerService`）与系统 Binder 交互时需要这些类型。
+桩实现了 `IBinder` 的全部方法：`transact`/`pingBinder`/`isBinderAlive`/`queryLocalInterface`/`dump`/`dumpAsync`/`linkToDeath`/`unlinkToDeath`/`onTransact`，以及静态 `allowBlocking(IBinder)`。Vector 的 AIDL stub（如 `IManagerService`）与系统 Binder 交互时需要这些类型。
 
 ### SystemProperties / SELinux
 

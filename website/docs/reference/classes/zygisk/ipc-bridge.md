@@ -6,7 +6,7 @@
 
 ## 类职责
 
-`IPCBridge`（命名空间 `vector::native::module`）是 zygisk 端与 daemon 通信的**核心 native 桥**。它用 JNI 直接操作 `ServiceManager`/`IBinder`/`Parcel`，绕过 Java 层完成三类握手：向 `system_server` 代理服务请求 ApplicationService binder、拉取框架 DEX 共享内存与混淆映射；并在 system_server 里安装 `Binder.execTransact` 的 JNI 函数表覆盖（`SetTableOverride`），把 `_VEC` 事务劫持到 Java 侧 `BridgeService.execTransact`。
+`IPCBridge`（命名空间 `vector::native::module`）是 zygisk 端与 daemon 通信的**核心 native 桥**。它用 JNI 直接操作 `ServiceManager`/`IBinder`/`Parcel`，绕过 Java 层完成三类握手：向 `system_server` 代理服务请求 IFrameworkService binder、拉取框架 DEX 共享内存与混淆映射；并在 system_server 里安装 `Binder.execTransact` 的 JNI 函数表覆盖（`SetTableOverride`），把 `_VEC` 事务劫持到 Java 侧 `BridgeService.execTransact`。
 
 ## 协议常量
 
@@ -18,7 +18,7 @@ constexpr jint kObfuscationMapTransactionCode = ('_' << 24) | ('O' << 16) | ('B'
 constexpr jint kActionGetBinder = 2;
 ```
 
-`_VEC`/`_DEX`/`_OBF` 与 daemon 的 `ApplicationService`/`SystemServerService` 常量逐字一致。`activity` 作为应用进程的 rendezvous 服务名（system_server 代理已注入）。
+`_VEC`/`_DEX`/`_OBF` 与 daemon 的 `FrameworkService`/`SystemServerService` 常量逐字一致。`activity` 作为应用进程的 rendezvous 服务名（system_server 代理已注入）。
 
 ## ParcelWrapper · RAII
 
@@ -117,7 +117,7 @@ sequenceDiagram
     IB->>SM: getService("activity")
     SM-->>IB: 桥 binder
     IB->>D: _VEC (GET_BINDER + heartbeat)
-    D-->>IB: ApplicationService binder
+    D-->>IB: IFrameworkService binder
     IB->>IB: NewGlobalRef(heartbeat)
     IB->>D: _DEX / _OBF
     D-->>IB: SharedMemory fd / 签名映射

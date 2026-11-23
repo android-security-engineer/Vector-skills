@@ -1,6 +1,6 @@
 # Hook OkHttp 网络栈
 
-> OkHttp 是 Android 最流行的网络库。本配方讲解 Hook OkHttp 请求/响应的常见切入点。源码参考 [`app/.../App.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/App.java) 的 OkHttpClient 构建方式。
+> OkHttp 是 Android 最流行的网络库。本配方讲解 Hook OkHttp 请求/响应的常见切入点。源码参考 [`manager-ui/.../net/HttpClientFactory.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/manager-ui/src/main/kotlin/org/matrix/vector/ui/net/HttpClientFactory.kt) 的 OkHttpClient 构建方式。
 
 ## 常见场景
 

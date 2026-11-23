@@ -23,7 +23,7 @@ explicit ElfImage(std::string_view lib_name);
 
 构造流程：`findModuleBase()` 扫 `/proc/self/maps` 找 `lib_name` 的内存基址 `base_` 与加载路径 `path_`；`open(path_)+mmap(PROT_READ,MAP_SHARED)` 把磁盘 ELF 映射进内存 `file_map_`；`parseHeaders` 解析 section headers 定位 `.dynsym`/`.dynstr`/`.gnu.hash`/`.hash`；若 ELF 被 strip 则 `decompressGnuDebugData()` 解压 `.gnu_debugdata`（XZ）取 `.symtab`。
 
-> 📂 基址来自 [`/proc/self/maps`](https://github.com/android-security-engineer/Vector-skills/blob/master//proc/self/maps) 扫描，磁盘内容来自 mmap——两者结合才能算出符号运行时绝对地址。
+> 📂 基址来自 `/proc/self/maps` 扫描，磁盘内容来自 mmap——两者结合才能算出运行时绝对地址。
 
 ## 符号查找（三策略）
 

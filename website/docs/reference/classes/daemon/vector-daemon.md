@@ -98,7 +98,7 @@ sequenceDiagram
 
 ## 相关
 
-- [VectorService · IDaemonService 实现](./vector-service)
+- [VectorService · IVectorDaemon 实现](./vector-service)
 - [SystemServerService · 代理服务抢占](./system-server-service)
 - [LogcatMonitor · 日志监控](./logcat-monitor)
 - [Dex2OatServer · dex2oat 包装](./dex2oat-server)

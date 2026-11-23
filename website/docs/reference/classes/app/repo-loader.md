@@ -1,7 +1,11 @@
 # 🌐 RepoLoader
 
-> 📂 [`app/src/main/java/org/lsposed/manager/repo/RepoLoader.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/repo/RepoLoader.java)
+> 📂 [`app/src/main/java/org/lsposed/manager/repo/RepoLoader.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/repo/RepoLoader.java)
 > 🟦 app 模块 · 在线模块仓库拉取
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 类职责
 

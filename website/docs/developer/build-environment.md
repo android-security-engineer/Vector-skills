@@ -144,8 +144,10 @@ sequenceDiagram
     PROC->>PROC: onPackageLoaded 回调触发
 ```
 
-- `enableModule` / `setModuleScope` 是 [`ILSPManagerService.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/manager-service/src/main/aidl/org/lsposed/lspd/ILSPManagerService.aidl) 的 transaction 4 / 6，由管理器 UI 调用、daemon 进程的 [`ManagerService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt) 实现，最终落到 `ModuleDatabase`；
-- scope 变更后必须**重启目标进程**——Vector 在 zygote fork 时一次性决定注入哪些模块，热更新不支持。
+- `setModuleEnabled` / `setModuleScope` 是 [`IManagerService.aidl`](https://github.com/android-security-engineer/Vector-skills/blob/master/services/manager-service/src/main/aidl/org/matrix/vector/ipc/IManagerService.aidl) 中的两个事务，由管理器 UI 调用、daemon 进程的 [`ManagerService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt) 实现，最终落到 `ModuleDatabase`；
+- scope 变更后必须**重启目标进程**——Vector 在 zygote fork 时一次性决定注入哪些模块。
+
+> v2.2 起新增了**热重载**（[`IProcessChannel.hotReload`](../reference/aidl/iprocesschannel)）：它替换的是**已加载模块的代码代次**，不是作用域；作用域变化仍要重启进程。
 
 ## 调试开关
 

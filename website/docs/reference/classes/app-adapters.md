@@ -1,14 +1,18 @@
 # app · adapters 包
 
-> 📂 [`app/src/main/java/org/lsposed/manager/adapters/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/)
+> 📂 [`app/src/main/java/org/lsposed/manager/adapters/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/)
 > 🟦 管理器 UI 的列表适配层
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 核心类
 
 | 类 | 职责 | 关键方法 |
 | :--- | :--- | :--- |
-| [`AppHelper`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/AppHelper.java) | 应用列表静态工具门面：取列表、构造 Intent、比较器 | `getAppList(force)`、`getSettingsIntent(pkg,userId)`、`getAppListComparator(sort,pm)`、`getAppLabel(info,pm)` |
-| [`ScopeAdapter`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java) | 作用域列表适配器：为模块勾选生效应用 | `refresh(force)`、`onCheckedChange(...)`、`getFilter()`、`onContextItemSelected(item)` |
+| [`AppHelper`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/AppHelper.java) | 应用列表静态工具门面：取列表、构造 Intent、比较器 | `getAppList(force)`、`getSettingsIntent(pkg,userId)`、`getAppListComparator(sort,pm)`、`getAppLabel(info,pm)` |
+| [`ScopeAdapter`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java) | 作用域列表适配器：为模块勾选生效应用 | `refresh(force)`、`onCheckedChange(...)`、`getFilter()`、`onContextItemSelected(item)` |
 
 ## 类继承结构
 
@@ -147,11 +151,11 @@ public static CharSequence getAppLabel(PackageInfo info, PackageManager pm)
 
 ### 关键设计
 
-- **嵌套 switchAdaptor**：内部持有一个独立的 [`RecyclerView.Adapter`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L108-L127) 负责顶部"全选/反向选择"开关行，与下方应用列表分离渲染。
-- **`onSwitchChanged` 回调**：[`switchBarOnCheckedChangeListener`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L129-L144) 切换总开关时，先 `setModuleEnabled`，成功后再批量 `setModuleScope` 写回，避免半开态。
-- **Filterable**：实现 [`getFilter()`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L487-L489) 返回内部 `ApplicationFilter`，支持搜索框过滤应用名/包名。
-- **Glide 图标加载**：`onBindViewHolder` 里用 [`GlideApp`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L404-L419) 异步加载应用图标，`onResourceReady`/`onLoadFailed` 处理回调。
-- **并行刷新**：[`refresh(force)`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L500-L557) 用 `parallelStream` 遍历 `appList`，`synchronized` 收集到 `installedList`/`tmpList`，再切回 UI 线程调 `getFilter().filter(query)`。
+- **嵌套 switchAdaptor**：内部持有一个独立的 [`RecyclerView.Adapter`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L108-L127) 负责顶部"全选/反向选择"开关行，与下方应用列表分离渲染。
+- **`onSwitchChanged` 回调**：[`switchBarOnCheckedChangeListener`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L129-L144) 切换总开关时，先 `setModuleEnabled`，成功后再批量 `setModuleScope` 写回，避免半开态。
+- **Filterable**：实现 [`getFilter()`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L487-L489) 返回内部 `ApplicationFilter`，支持搜索框过滤应用名/包名。
+- **Glide 图标加载**：`onBindViewHolder` 里用 [`GlideApp`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L404-L419) 异步加载应用图标，`onResourceReady`/`onLoadFailed` 处理回调。
+- **并行刷新**：[`refresh(force)`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/adapters/ScopeAdapter.java#L500-L557) 用 `parallelStream` 遍历 `appList`，`synchronized` 收集到 `installedList`/`tmpList`，再切回 UI 线程调 `getFilter().filter(query)`。
 
 ### 构造与生命周期
 

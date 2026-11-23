@@ -88,12 +88,12 @@ graph LR
 
 ## 心跳与进程死亡
 
-daemon 本身是常驻进程，通过 `app_process` 启动后进入 `Looper.loop()`。进程级别的"心跳"由 [`ApplicationService`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 管理：每个被注入的应用进程注册一个 `heartBeat` Binder，`linkToDeath` 后 daemon 在进程死亡时自动清理注册表。
+daemon 本身是常驻进程，通过 `app_process` 启动后进入 `Looper.loop()`。进程级别的"心跳"由 [`FrameworkService`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 管理：每个被注入的应用进程注册一个 `heartBeat` Binder，`linkToDeath` 后 daemon 在进程死亡时自动清理注册表。
 
 ```mermaid
 graph TD
     APP["应用进程"]:::app
-    APP -->|"heartBeat binder"| AS["ApplicationService<br/>ProcessInfo"]:::vec
+    APP -->|"heartBeat binder"| AS["FrameworkService<br/>ProcessInfo"]:::vec
     AS -->|"linkToDeath"| DEATH["binderDied()<br/>移除注册"]:::warn
     classDef app fill:#1a2030,stroke:#6b7689,color:#cdd6e3
     classDef vec fill:#0e3a36,stroke:#3dd8c8,color:#bff5ec

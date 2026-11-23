@@ -1,13 +1,17 @@
 # 🎛️ ConfigManager
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ConfigManager.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ConfigManager.java)
+> 📂 [`app/src/main/java/org/lsposed/manager/ConfigManager.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ConfigManager.java)
 > 🟦 app 模块 · Daemon IPC 门面（全静态方法）
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 类职责
 
-`public class ConfigManager` 是管理器 UI 与 Daemon（`ILSPManagerService`）之间的**唯一同步门面**。它本身无状态、无字段、不可实例化，所有方法都是 `static`：每个方法取 `LSPManagerServiceHolder.getService()` 拿到 Binder 代理，发起一次跨进程调用，并把 `RemoteException` 统一吞掉——记录日志后返回安全默认值（`-1` / `false` / `null` / 空列表）。
+`public class ConfigManager` 是管理器 UI 与 Daemon（`IManagerService`）之间的**唯一同步门面**。它本身无状态、无字段、不可实例化，所有方法都是 `static`：每个方法取 `LSPManagerServiceHolder.getService()` 拿到 Binder 代理，发起一次跨进程调用，并把 `RemoteException` 统一吞掉——记录日志后返回安全默认值（`-1` / `false` / `null` / 空列表）。
 
-UI 层永远只碰 `ConfigManager`，绝不直接持有 `ILSPManagerService`，由此隔离 Binder 生命周期与异常处理。
+UI 层永远只碰 `ConfigManager`，绝不直接持有 `IManagerService`，由此隔离 Binder 生命周期与异常处理。
 
 ## Binder 存活检测
 
@@ -72,7 +76,7 @@ public static boolean setHiddenIcon(boolean hide)
 public static boolean isSepolicyLoaded()
 public static boolean systemServerRequested()
 public static boolean dex2oatFlagsLoaded()
-public static int getDex2OatWrapperCompatibility()   // 返回 ILSPManagerService.DEX2OAT_* 常量
+public static int getDex2OatWrapperCompatibility()   // 返回 IManagerService.DEX2OAT_* 常量
 public static boolean isMagiskInstalled()            // 扫 PATH 环境变量里是否有 magisk 可执行文件
 ```
 
@@ -83,7 +87,7 @@ flowchart TD
     A["UI 调用<br/>ConfigManager.xxx()"] --> B["LSPManagerServiceHolder<br/>.getService()"]
     B --> C{"Binder 在线?"}
     C -->|否| D["返回安全默认值<br/>-1/false/null"]
-    C -->|是| E["IPC 调用<br/>ILSPManagerService"]
+    C -->|是| E["IPC 调用<br/>IManagerService"]
     E --> F{"RemoteException?"}
     F -->|否| G["返回真实结果"]
     F -->|是| H["Log.e + 返回默认值"]
@@ -101,5 +105,5 @@ flowchart TD
 ## 相关
 
 - [App · Application 入口](./app-entry) — 持有全局 ExecutorService / OkHttp
-- [ILSPManagerService · AIDL 契约](../../aidl/ilspmanagerservice) — 被门面的接口
+- [IManagerService · AIDL 契约](../../aidl/imanagerservice) — 被门面的接口
 - [AIDL 数据模型](../../aidl/models) — `Application` / `UserInfo` 等

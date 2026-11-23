@@ -1,6 +1,6 @@
 # xposed · di 与 impl 根
 
-> 📂 [`xposed/src/main/kotlin/org/matrix/vector/impl/di/`](https://github.com/android-security-engineer/Vector-skills/blob/master/xposed/src/main/kotlin/org/matrix/vector/impl/di/) 与 [`impl/`](https://github.com/android-security-engineer/Vector-skills/blob/master/impl/) 根
+> 📂 [`xposed/src/main/kotlin/org/matrix/vector/impl/di/`](https://github.com/android-security-engineer/Vector-skills/blob/master/xposed/src/main/kotlin/org/matrix/vector/impl/di/) 与 [`impl/`](https://github.com/android-security-engineer/Vector-skills/blob/master/xposed/src/main/kotlin/org/matrix/vector/impl/) 根
 > 🟦 依赖注入、框架上下文、生命周期分发、远程偏好
 
 ## 包职责
@@ -114,7 +114,7 @@ fun interface OriginalInvoker {
 class VectorContext(
     private val packageName: String,
     private val applicationInfo: ApplicationInfo,
-    private val service: ILSPInjectedModuleService,
+    private val service: IModuleService,
 ) : XposedInterface
 ```
 
@@ -242,7 +242,7 @@ sequenceDiagram
 
 ## VectorRemotePreferences
 
-`internal class VectorRemotePreferences(service: ILSPInjectedModuleService, group: String) : SharedPreferences` — **跨进程只读 `SharedPreferences`**。模块经 `VectorContext.getRemotePreferences(name)` 获取，数据实际存在于 Daemon 进程，通过 Binder 同步。
+`internal class VectorRemotePreferences(service: IModuleService, group: String) : SharedPreferences` — **跨进程只读 `SharedPreferences`**。模块经 `VectorContext.getRemotePreferences(name)` 获取，数据实际存在于 Daemon 进程，通过 Binder 同步。
 
 ### 初始化
 

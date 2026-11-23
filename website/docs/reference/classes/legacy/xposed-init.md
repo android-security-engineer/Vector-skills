@@ -32,7 +32,7 @@ public static void loadModules(ActivityThread at)
 private static boolean loadModule(String name, String apk, PreLoadedApk file)
 ```
 
-`loadLegacyModules` 遍历 `VectorServiceClient.getLegacyModulesList()`，先把 `name->Optional.of(apk)` 暂存进 `loadedModules`（供 `XSharedPreferences` 提前读到路径），再调 `loadModule`；加载失败则移除该条目。
+`loadLegacyModules` 遍历 `VectorServiceClient.getLegacyModules()`，先把 `name->Optional.of(apk)` 暂存进 `loadedModules`（供 `XSharedPreferences` 提前读到路径），再调 `loadModule`；加载失败则移除该条目。
 
 `loadModule` 流程：
 
@@ -89,8 +89,8 @@ classDiagram
         +loadedModules
     }
     class VectorServiceClient {
-        +getLegacyModulesList()
-        +getModulesList()
+        +getLegacyModules()
+        +getModules()
         +getProcessName()
     }
     class VectorModuleClassLoader {

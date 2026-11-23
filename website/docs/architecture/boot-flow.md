@@ -48,7 +48,7 @@
                        │     └─ transact(_VEC, GET_BINDER) 到 activity│
                        │        被 system_server 的 JNI Trap 截获     │
                        │   • system_server → Daemon 核对作用域         │
-                       │   • 返回 ILSPApplicationService Binder       │
+                       │   • 返回 IFrameworkService Binder       │
                        │   • 拉取框架 DEX + 模块列表 (SharedMemory)    │
                        │   • Main.forkCommon → Startup.bootstrapXposed│
                        └──────────────────────┬──────────────────────┘
@@ -110,7 +110,7 @@ graph TD
         A1["应用向 system_server 查询 activity 服务"]:::step
         A2["发 _VEC(GET_BINDER)<br/>带上进程名 + 心跳 Binder"]:::step
         A3["system_server 的 Binder Trap 截获<br/>转发给 Daemon"]:::step
-        A4["Daemon 核对作用域<br/>批准则返回 ApplicationService Binder"]:::step
+        A4["Daemon 核对作用域<br/>批准则返回 IFrameworkService Binder"]:::step
         A5["应用用该 Binder 拉取自己的框架 DEX + 模块列表"]:::step
         A0 --> A1 --> A2 --> A3 --> A4 --> A5
     end
@@ -199,7 +199,7 @@ sequenceDiagram
 
 ## 注入完成之后
 
-应用拿到 `ApplicationService` Binder 后，就能：
+应用拿到 `FrameworkService` Binder 后，就能：
 
 - 拉取自己的模块列表
 - 拉取框架 DEX 与混淆映射

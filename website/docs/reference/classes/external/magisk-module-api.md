@@ -3,7 +3,7 @@
 Vector 作为 Magisk/KernelSU 模块分发，遵循 Magisk 模块规范。本文梳理 Vector 实际用到的规范要素与子模块约定。
 
 > 📂 [`zygisk/module/`](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/module/)（模块内容目录）
-> 📂 [`magisk-loader/update/`](https://github.com/android-security-engineer/Vector-skills/blob/master/magisk-loader/update/)（更新通道元数据）
+> 📂 [`zygisk/update.json`](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/update.json)（更新通道元数据，原 `magisk-loader/update/` 已并入 `zygisk/`）
 > 📦 magisk-loader 模块 · 规范
 
 ## 模块文件清单
@@ -34,7 +34,7 @@ graph TD
     AC["action.sh<br/>启动管理器"]:::vec
     DAEMON["daemon 二进制<br/>app_process"]:::core
     VD["VectorDaemon"]:::core
-    AS["ApplicationService<br/>心跳"]:::core
+    AS["FrameworkService<br/>心跳"]:::core
     DEX["dex2oat 劫持"]:::ok
 
     MP -->|"versionCode 比对"| OTA["Magisk OTA"]:::plain

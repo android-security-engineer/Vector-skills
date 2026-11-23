@@ -14,8 +14,8 @@ Vector 的 Gradle 聚合工程在 [settings.gradle.kts](https://github.com/andro
 | `:zygisk` | `org.matrix.vector` | Zygisk 模块 `.so` + Magisk 包 | 注入引擎：C++ Zygisk hook + Kotlin 框架引导 |
 | `:xposed` | `org.matrix.vector.impl` | 框架 DEX 一部分 | libxposed 现代 API 实现：拦截器链、内存 ClassLoader |
 | `:legacy` | `org.matrix.vector.legacy` | 框架 DEX 一部分 | 经典 `de.robv.android.xposed` API 兼容层 |
-| `:services:daemon-service` | `org.lsposed.lspd.daemonservice` | AIDL 接口 | `ILSPApplicationService` / `ILSPSystemServerService` 等 Binder 契约 |
-| `:services:manager-service` | `org.lsposed.lspd.managerservice` | AIDL 接口 | `ILSPManagerService` 管理面接口 |
+| `:services:daemon-service` | `org.lsposed.lspd.daemonservice` | AIDL 接口 | `IFrameworkService` / `SystemServerService` 等 Binder 契约 |
+| `:services:manager-service` | `org.lsposed.lspd.managerservice` | AIDL 接口 | `IManagerService` 管理面接口 |
 | `:hiddenapi:stubs` | — | stub JAR | 编译期占位，提供 hidden API 符号 |
 | `:hiddenapi:bridge` | — | bridge JAR | 运行期反射桥，访问非公开 API |
 | `:external:axml` | — | 库 | 二进制 XML 解析（资源 Hook 依赖） |
@@ -84,7 +84,7 @@ sequenceDiagram
     ZYG->>APP: postAppSpecialize 拦截
     APP->>SS: 经 activity 服务发 _VEC(GET_BINDER)
     SS->>DAEMON: 转发 UID/PID/进程名/心跳
-    DAEMON-->>SS: 核对作用域，返回 ApplicationService Binder
+    DAEMON-->>SS: 核对作用域，返回 IFrameworkService Binder
     SS-->>APP: 转交 Binder
     APP->>DAEMON: 拉取框架 DEX（SharedMemory）+ 混淆映射
     APP->>NAT: InMemoryDexClassLoader 引导 Kotlin 框架

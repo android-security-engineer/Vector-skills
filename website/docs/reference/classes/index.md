@@ -20,7 +20,7 @@ flowchart LR
     end
     subgraph runtime ["运行时层"]
         DM["🛰️ daemon<br/>VectorService"]:::daemon
-        AS["daemon/ipc<br/>ApplicationService"]:::daemon
+        AS["daemon/ipc<br/>FrameworkService"]:::daemon
         MS["daemon/ipc<br/>ManagerService"]:::daemon
         XP["🔌 xposed<br/>VectorModuleManager"]:::xposed
         LG["📜 legacy<br/>XposedBridge"]:::legacy
@@ -35,13 +35,13 @@ flowchart LR
 
     ML -->|"unshare 拉起"| DM
     ZG -->|"fork 注入应用进程"| XP
-    DM -->|"requestApplicationService"| AS
-    AS -->|"getModulesList"| XP
+    DM -->|"attachProcess"| AS
+    AS -->|"getModules"| XP
     XP -->|"loadModule 实例化"| LG
     LG -->|"hook 调度"| NT
     NT -->|"ART hook"| LSPLANT["external<br/>LSPlant"]:::external
     HA -->|"绕过 hidden 限制"| DM
-    APPMGR -->|"ILSPManagerService IPC"| MS
+    APPMGR -->|"IManagerService IPC"| MS
 
     classDef loader fill:#3a2a10,stroke:#e8a838,color:#ffd9b0
     classDef zygisk fill:#0e3a36,stroke:#3dd8c8,color:#bff5ec
@@ -82,7 +82,7 @@ flowchart LR
 
 ::: details 单类清单
 - [VectorDaemon](./daemon/vector-daemon) · [VectorService](./daemon/vector-service) · [DaemonState](./daemon/daemon-state)
-- [ApplicationService](./daemon/application-service) · [ManagerService](./daemon/manager-service) · [ModuleService](./daemon/module-service) · [SystemServerService](./daemon/system-server-service) · [Dex2oatServer](./daemon/dex2oat-server) · [CliSocketServer](./daemon/cli-socket-server) · [LogcatMonitor](./daemon/logcat-monitor) · [ConfigCache](./daemon/config-cache) · [PreferenceStore](./daemon/preference-store) · [ObfuscationManager](./daemon/obfuscation-manager) · [FakeContext](./daemon/fake-context)
+- [FrameworkService](./daemon/application-service) · [ManagerService](./daemon/manager-service) · [ModuleService](./daemon/module-service) · [SystemServerService](./daemon/system-server-service) · [Dex2oatServer](./daemon/dex2oat-server) · [CliSocketServer](./daemon/cli-socket-server) · [LogcatMonitor](./daemon/logcat-monitor) · [ConfigCache](./daemon/config-cache) · [PreferenceStore](./daemon/preference-store) · [ObfuscationManager](./daemon/obfuscation-manager) · [FakeContext](./daemon/fake-context)
 :::
 
 ## zygisk 核心类

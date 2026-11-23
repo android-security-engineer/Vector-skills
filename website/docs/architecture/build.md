@@ -134,7 +134,7 @@ dex2oat 二进制本身是**可执行文件**（不是 .so），经 CMake 构建
 | `generate<Variant>SignInfo` | `org/matrix/vector/daemon/utils/SignInfo.kt` | `object SignInfo { val CERTIFICATE = byteArrayOf(...) }`，从 `:app` 的 signingConfig 经 `KeystoreHelper.getCertificateInfo` 提取证书 DER 编码字节 |
 | `BuildConfig` 字段 | `BuildConfig.java` | `CLI_TOKEN_MSB`/`CLI_TOKEN_LSB`（构建期 `UUID.randomUUID()` 的两个 long）、`VERSION_NAME`/`VERSION_CODE`、`MANAGER_INJECTED_UID`、`FRAMEWORK_NAME` |
 
-`SignInfo.kt` 供运行期 [`InstallerVerifier`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/InstallerVerifier.kt) 校验管理器 APK 签名——Daemon 在 `requestInjectedManagerBinder` 投递管理器 APK FD 前会 `verifyInstallerSignature`，比对 `SignInfo.CERTIFICATE` 与 APK 实际证书，防止伪造管理器骗取 root 资源。`CLI_TOKEN` 则是 CLI socket 认证令牌，每次构建随机生成，写进 Daemon 和 CLI 客户端两侧的 `BuildConfig`。
+`SignInfo.kt` 供运行期 [`InstallerVerifier`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/utils/InstallerVerifier.kt) 校验管理器 APK 签名——Daemon 在 `openManagerApk` 投递管理器 APK FD 前会 `verifyInstallerSignature`，比对 `SignInfo.CERTIFICATE` 与 APK 实际证书，防止伪造管理器骗取 root 资源。`CLI_TOKEN` 则是 CLI socket 认证令牌，每次构建随机生成，写进 Daemon 和 CLI 客户端两侧的 `BuildConfig`。
 
 ```mermaid
 graph TD

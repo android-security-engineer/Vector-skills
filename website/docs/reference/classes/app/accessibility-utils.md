@@ -1,7 +1,11 @@
 # ♿ AccessibilityUtils · 无障碍辅助
 
-> 📂 [`app/src/main/java/org/lsposed/manager/util/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/util/)
+> 📂 [`app/src/main/java/org/lsposed/manager/util/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/util/)
 > 🟦 app 模块 · 动画开关探测与无障碍占位委托
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 类协作
 
@@ -88,7 +92,7 @@ sequenceDiagram
 
 ## AccessibilityUtils
 
-[`AccessibilityUtils.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/util/AccessibilityUtils.java) —— `public class AccessibilityUtils` —— 单方法工具类。当三个动画缩放全局设置同时为 0 时认为动画被禁用，返回 false，UI 据此跳过过渡动画。
+[`AccessibilityUtils.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/util/AccessibilityUtils.java) —— `public class AccessibilityUtils` —— 单方法工具类。当三个动画缩放全局设置同时为 0 时认为动画被禁用，返回 false，UI 据此跳过过渡动画。
 
 ```java
 public static boolean isAnimationEnabled(ContentResolver cr)
@@ -122,7 +126,7 @@ flowchart TD
 
 ## EmptyAccessibilityDelegate
 
-[`EmptyAccessibilityDelegate.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/util/EmptyAccessibilityDelegate.java) —— `public class EmptyAccessibilityDelegate extends View.AccessibilityDelegate` —— 重写所有无障碍回调为空实现/返回阻断值。`performAccessibilityAction` 返回 `true`（已处理，阻止上报）、`getAccessibilityNodeProvider` 返回 `null`、其余事件回调为空体。用于装饰性视图（背景、模糊层）避免 TalkBack 噪音。
+[`EmptyAccessibilityDelegate.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/util/EmptyAccessibilityDelegate.java) —— `public class EmptyAccessibilityDelegate extends View.AccessibilityDelegate` —— 重写所有无障碍回调为空实现/返回阻断值。`performAccessibilityAction` 返回 `true`（已处理，阻止上报）、`getAccessibilityNodeProvider` 返回 `null`、其余事件回调为空体。用于装饰性视图（背景、模糊层）避免 TalkBack 噪音。
 
 `EmptyAccessibilityDelegate` 屏蔽 TalkBack 的装饰流程：
 
@@ -161,7 +165,7 @@ flowchart LR
 
 ## SimpleStatefulAdaptor
 
-[`SimpleStatefulAdaptor.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/util/SimpleStatefulAdaptor.java) —— `public abstract class SimpleStatefulAdaptor<T extends RecyclerView.ViewHolder> extends RecyclerView.Adapter<T> implements StatefulAdapter` —— 为 RecyclerView 适配器提供**按 ViewHolder 保存 `itemView` 层级状态**的能力，配合 `StatefulRecyclerView` 跨配置变更恢复每个条目内控件（开关、输入）的状态。
+[`SimpleStatefulAdaptor.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/util/SimpleStatefulAdaptor.java) —— `public abstract class SimpleStatefulAdaptor<T extends RecyclerView.ViewHolder> extends RecyclerView.Adapter<T> implements StatefulAdapter` —— 为 RecyclerView 适配器提供**按 ViewHolder 保存 `itemView` 层级状态**的能力，配合 `StatefulRecyclerView` 跨配置变更恢复每个条目内控件（开关、输入）的状态。
 
 ### 关键字段
 

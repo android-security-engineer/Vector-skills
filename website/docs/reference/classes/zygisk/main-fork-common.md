@@ -28,7 +28,7 @@ native 端的调用约定为 `FindAndCall(env, "forkCommon", "(ZZLjava/lang/Stri
 | `isLateInject` | `runtime_flags & LATE_INJECT` | 是否晚注入（system_server 专属） |
 | `niceName` | `args->nice_name` | 进程名（包名或 `"system"`） |
 | `appDir` | `args->app_data_dir`（system 为 `null`） | 应用数据目录 |
-| `binder` | ApplicationService/manager binder | 与 daemon 通信的 IPC 句柄 |
+| `binder` | IFrameworkService/manager binder | 与 daemon 通信的 IPC 句柄 |
 
 ## 初始化编排
 
@@ -37,7 +37,7 @@ if (isSystem) {
     ParasiticManagerSystemHooker.start()
 }
 
-val appService = ILSPApplicationService.Stub.asInterface(binder)
+val appService = IFrameworkService.Stub.asInterface(binder)
 Startup.initXposed(isSystem, niceName, appDir, appService)
 
 runCatching { Utils.Log.muted = VectorServiceClient.isLogMuted }
@@ -45,8 +45,8 @@ runCatching { Utils.Log.muted = VectorServiceClient.isLogMuted }
 ```
 
 1. **system_server 系统钩子**：`isSystem` 时先启动 `ParasiticManagerSystemHooker`，解析系统级钩子；
-2. **Xposed 桥初始化**：把 binder 包装成 `ILSPApplicationService`，调 `Startup.initXposed(isSystem, niceName, appDir, appService)` 完成 legacy 桥、资源、模块加载器等基础组件装配；
-3. **日志静默配置**：从 `VectorServiceClient.isLogMuted`（即 `ApplicationService.isLogMuted` = 非 verbose）设 `Utils.Log.muted`，失败仅记录不中断。
+2. **Xposed 桥初始化**：把 binder 包装成 `IFrameworkService`，调 `Startup.initXposed(isSystem, niceName, appDir, appService)` 完成 legacy 桥、资源、模块加载器等基础组件装配；
+3. **日志静默配置**：从 `VectorServiceClient.isLogMuted`（即 `FrameworkService.isLogMuted` = 非 verbose）设 `Utils.Log.muted`，失败仅记录不中断。
 
 ## 寄生管理器分流
 
@@ -99,4 +99,4 @@ flowchart TD
 - [module-cpp · native 调用方](./module-cpp)
 - [parasitic-manager-hooker · 身份移植](./parasitic-manager-hooker)
 - [bridge-service · binder 来源](./bridge-service)
-- [application-service · ILSPApplicationService](../daemon/application-service)
+- [application-service · IFrameworkService](../daemon/application-service)

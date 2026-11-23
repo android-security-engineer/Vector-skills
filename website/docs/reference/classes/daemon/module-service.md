@@ -1,6 +1,6 @@
-# 🔌 ModuleService · InjectedModuleService
+# 🔌 ModuleAppService · InjectedModuleService
 
-> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt)
+> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt)
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/InjectedModuleService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/InjectedModuleService.kt)
 > 🟦 daemon 模块 · libxposed 模块推模式与偏好回调
 
@@ -9,7 +9,7 @@
 这两个类服务的是 **libxposed 推模式模块**（即新版 API 的模块）：
 
 - `ModuleService(private val loadedModule: Module)`：实现 `IXposedService.Stub()`，每个已加载模块一个实例，绑定到模块自身的 `service` 字段，由 daemon 主动把 binder 推给模块进程；
-- `InjectedModuleService(private val packageName: String)`：实现 `ILSPInjectedModuleService.Stub()`，作为模块偏好的**回调注册中心**，跟踪每个 group 的 `IRemotePreferenceCallback` 并在差分写入时推送。
+- `InjectedModuleService(private val packageName: String)`：实现 `IModuleService.Stub()`，作为模块偏好的**回调注册中心**，跟踪每个 group 的 `IRemotePreferenceCallback` 并在差分写入时推送。
 
 `ConfigCache` 在构建 `Module` 时为未持有 service 的模块创建 `InjectedModuleService(pkgName)`，作为 `module.service`。
 
@@ -63,7 +63,7 @@ override fun deleteRemoteFile(path: String): Boolean
 ## InjectedModuleService · 回调注册中心
 
 ```kotlin
-class InjectedModuleService(private val packageName: String) : ILSPInjectedModuleService.Stub() {
+class InjectedModuleService(private val packageName: String) : IModuleService.Stub() {
     private val callbacks = ConcurrentHashMap<String, MutableSet<IRemotePreferenceCallback>>()
     override fun getFrameworkProperties(): Long
     override fun requestRemotePreferences(group: String, callback: IRemotePreferenceCallback?): Bundle

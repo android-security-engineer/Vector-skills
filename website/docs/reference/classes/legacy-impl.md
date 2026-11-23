@@ -1,6 +1,6 @@
 # legacy · impl 包
 
-> 📂 [`legacy/src/main/java/org/matrix/vector/legacy/`](https://github.com/android-security-engineer/Vector-skills/blob/master/legacy/src/main/java/org/matrix/vector/legacy/) · [`org/matrix/vector/`](https://github.com/android-security-engineer/Vector-skills/blob/master/org/matrix/vector/)
+> 📂 [`legacy/src/main/java/org/matrix/vector/legacy/`](https://github.com/android-security-engineer/Vector-skills/blob/master/legacy/src/main/java/org/matrix/vector/legacy/) · [`org/matrix/vector/`](https://github.com/android-security-engineer/Vector-skills/blob/master/legacy/src/main/java/org/matrix/vector/)
 > 🟦 现代↔legacy 翻译边界与 DI 引导
 
 ## 包职责
@@ -136,7 +136,7 @@ public static void bootstrapXposed(boolean systemServerStarted)
 ### initXposed
 
 ```java
-public static void initXposed(boolean isSystem, String processName, String appDir, ILSPApplicationService service)
+public static void initXposed(boolean isSystem, String processName, String appDir, IFrameworkService service)
 ```
 
 **应用进程初始化**。顺序：

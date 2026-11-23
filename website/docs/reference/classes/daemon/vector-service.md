@@ -1,14 +1,14 @@
 # 🛰️ VectorService
 
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt)
-> 🟦 daemon 模块 · `IDaemonService` 的主实现
+> 🟦 daemon 模块 · `IVectorDaemon` 的主实现
 
 ## 类职责
 
-`object VectorService : IDaemonService.Stub()` 是 Vector daemon 对外暴露的**根 Binder 服务**。它由 `VectorDaemon` 通过桥事务注入到 `system_server`，再由 zygisk 端的 `BridgeService` 拦截 `execTransact` 后取回。其核心职责：
+`object VectorService : IVectorDaemon.Stub()` 是 Vector daemon 对外暴露的**根 Binder 服务**。它由 `VectorDaemon` 通过桥事务注入到 `system_server`，再由 zygisk 端的 `BridgeService` 拦截 `execTransact` 后取回。其核心职责：
 
 - 接收 `system_server` 派发的上下文（`appThread`、`activityToken`），注册系统广播与 UID 观察者；
-- 响应应用进程的 `requestApplicationService` 请求，按作用域决定是否发放 `ApplicationService`；
+- 响应应用进程的 `attachProcess` 请求，按作用域决定是否发放 `FrameworkService`；
 - 转发 `preStartManager` 给 `ManagerService`；
 - 派发启动完成、配置变更、包变更、作用域请求等系统事件。
 
@@ -23,17 +23,17 @@
 | `FLAG_RECEIVER_INCLUDE_BACKGROUND` | `Int` | `0x01000000` |
 | `FLAG_RECEIVER_FROM_SHELL` | `Int` | `0x00400000` |
 
-## IDaemonService 实现
+## IVectorDaemon 实现
 
 ```kotlin
 override fun dispatchSystemServerContext(appThread: IBinder?, activityToken: IBinder?)
-override fun requestApplicationService(
+override fun attachProcess(
     uid: Int, pid: Int, processName: String, heartBeat: IBinder
-): ILSPApplicationService?
+): IFrameworkService?
 override fun preStartManager()
 ```
 
-`requestApplicationService` 校验调用方必须为 `uid == 1000`（system_server），随后判断进程是否已注册、是否为管理器进程或命中作用域；只有 `ApplicationService.registerHeartBeat` 成功才返回单例。
+`attachProcess` 校验调用方必须为 `uid == 1000`（system_server），随后判断进程是否已注册、是否为管理器进程或命中作用域；只有 `FrameworkService.registerHeartBeat` 成功才返回单例。
 
 ## 广播接收与 UID 观察
 
@@ -83,9 +83,9 @@ flowchart TD
     E -->|SCOPE| H["dispatchModuleScope"]
     G --> I["ModuleDatabase / ConfigCache"]
     H --> J["IXposedScopeCallback"]
-    K["应用进程"] --> L["requestApplicationService"]
+    K["应用进程"] --> L["attachProcess"]
     L --> M{"作用域命中?"}
-    M -->|是| N["ApplicationService"]
+    M -->|是| N["FrameworkService"]
     M -->|否| O["返回 null"]
 
     classDef vec fill:#0e3a36,stroke:#3dd8c8,color:#fff
@@ -99,7 +99,7 @@ flowchart TD
 ## 相关
 
 - [VectorDaemon · 入口与 looper](./vector-daemon)
-- [ApplicationService · 应用进程 IPC](./application-service)
+- [FrameworkService · 应用进程 IPC](./application-service)
 - [ManagerService · 管理器服务](./manager-service)
 - [ConfigCache · 不可变快照](./config-cache)
 - daemon 模块总览见 [modules · daemon](../../modules/daemon)

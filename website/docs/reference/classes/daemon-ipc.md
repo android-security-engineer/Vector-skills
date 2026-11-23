@@ -5,17 +5,17 @@
 
 ## 包职责
 
-实现 Daemon 暴露给目标进程与管理器的所有 AIDL 接口：`ApplicationService` 服务注入进程，`ManagerService` 提供管理 API，`ModuleService`/`InjectedModuleService` 服务模块运行时，`SystemServerService` 在 system_server 内代理桥接，`CliHandler` 处理本地 CLI 命令。
+实现 Daemon 暴露给目标进程与管理器的所有 AIDL 接口：`FrameworkService` 服务注入进程，`ManagerService` 提供管理 API，`ModuleService`/`InjectedModuleService` 服务模块运行时，`SystemServerService` 在 system_server 内代理桥接，`CliHandler` 处理本地 CLI 命令。
 
 ## 类清单
 
 | 类 | 说明 |
 | :--- | :--- |
-| [`ApplicationService`](#applicationservice) | `ILSPApplicationService` 实现，向注入进程交付模块列表/DEX/偏好路径 |
-| [`ManagerService`](#managerservice) | `ILSPManagerService` 实现，管理器后台 API |
+| [`FrameworkService`](#applicationservice) | `IFrameworkService` 实现，向注入进程交付模块列表/DEX/偏好路径 |
+| [`ManagerService`](#managerservice) | `IManagerService` 实现，管理器后台 API |
 | [`ModuleService`](#moduleservice) | `IXposedService` 实现，单模块运行时服务 |
-| [`SystemServerService`](#systemserverservice) | `ILSPSystemServerService` 实现，system_server 桥接代理 |
-| [`InjectedModuleService`](#injectedmoduleservice) | `ILSPInjectedModuleService` 实现，注入态模块的偏好/文件服务 |
+| [`SystemServerService`](#systemserverservice) | `SystemServerService` 实现，system_server 桥接代理 |
+| [`InjectedModuleService`](#injectedmoduleservice) | `IModuleService` 实现，注入态模块的偏好/文件服务 |
 | [`CliHandler`](#clihandler) | CLI 命令执行器，处理 status/modules/scope/config/db/log |
 
 ::: tip CLI 安全模型
@@ -35,7 +35,7 @@ const val OBFUSCATION_MAP_TRANSACTION_CODE = '_'.shl(24) or 'O'.shl(16) or 'B'.s
 ```mermaid
 graph LR
     SS["SystemServerService<br/>system_server 代理"]:::bridge
-    AS["ApplicationService<br/>注入进程入口"]:::svc
+    AS["FrameworkService<br/>注入进程入口"]:::svc
     MS["ManagerService<br/>管理器 API"]:::svc
     MOD["ModuleService<br/>单模块运行时"]:::svc
     INJ["InjectedModuleService<br/>注入态偏好/文件"]:::svc
@@ -66,9 +66,9 @@ graph LR
 
 ---
 
-## ApplicationService
+## FrameworkService
 
-`object ApplicationService : ILSPApplicationService.Stub()` — 注入进程通过此服务获取应加载的模块、框架 DEX、混淆映射与偏好路径。
+`object FrameworkService : IFrameworkService.Stub()` — 注入进程通过此服务获取应加载的模块、框架 DEX、混淆映射与偏好路径。
 
 ### 进程注册
 
@@ -94,18 +94,18 @@ override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Bo
 ### AIDL 方法
 
 ```kotlin
-override fun getModulesList()         // 非遗留模块
-override fun getLegacyModulesList()   // 遗留模块
+override fun getModules()         // 非遗留模块
+override fun getLegacyModules()   // 遗留模块
 override fun isLogMuted(): Boolean    // = !ManagerService.isVerboseLog
 override fun getPrefsPath(packageName: String): String
 ```
 
 `getAllModules()` 私有方法按调用者身份分流：system_server 走 `getModulesForSystemServer()`；运行中的管理器返回空；其余走 `getModulesForProcess(processName, uid)`。
 
-### requestInjectedManagerBinder
+### openManagerApk
 
 ```kotlin
-override fun requestInjectedManagerBinder(binderList: MutableList<IBinder>): ParcelFileDescriptor?
+override fun openManagerApk(binderList: MutableList<IBinder>): ParcelFileDescriptor?
 ```
 
 若是管理器进程或预启动管理器，将 `ManagerService.obtainManagerBinder(...)` 加入 `binderList`；并经 `InstallerVerifier.verifyInstallerSignature` 校验后返回 `manager.apk` 的只读 PFD。
@@ -114,7 +114,7 @@ override fun requestInjectedManagerBinder(binderList: MutableList<IBinder>): Par
 
 ## ManagerService
 
-`object ManagerService : ILSPManagerService.Stub()` — 管理器后台 API 的完整实现。委托 `ConfigCache`/`ModuleDatabase`/`PreferenceStore` 完成实际操作。
+`object ManagerService : IManagerService.Stub()` — 管理器后台 API 的完整实现。委托 `ConfigCache`/`ModuleDatabase`/`PreferenceStore` 完成实际操作。
 
 ### 管理器进程守护
 
@@ -129,7 +129,7 @@ fun obtainManagerBinder(heartbeat: IBinder, pid: Int, uid: Int): IBinder
 var guard: ManagerGuard?                                            // internal set
 ```
 
-`ManagerGuard` 构造时 `linkToDeath` 并 `applyXspaceWorkaround`（小米 XSpace 绑定），死亡时解绑并清空 `guard`。寄生管理器经 `preStartManager` 标记后由 `tryRegisterManagerProcess` 在 `requestApplicationService` 时注册。
+`ManagerGuard` 构造时 `linkToDeath` 并 `applyXspaceWorkaround`（小米 XSpace 绑定），死亡时解绑并清空 `guard`。寄生管理器经 `preStartManager` 标记后由 `tryRegisterManagerProcess` 在 `attachProcess` 时注册。
 
 `getManagerIntent()` 按 INFO → LAUNCHER → 首个同包名 Activity 的优先级解析管理器启动 Intent，附加 `LAUNCH_MANAGER` category。
 
@@ -229,7 +229,7 @@ override fun deleteRemoteFile(path): Boolean
 
 ## SystemServerService
 
-`object SystemServerService : ILSPSystemServerService.Stub(), IBinder.DeathRecipient` — 在 system_server 内**代理桥接服务**，抢占服务名以建立早期 IPC 通道。
+`object SystemServerService : Binder(), IBinder.DeathRecipient` — 在 system_server 内**代理桥接服务**，抢占服务名以建立早期 IPC 通道。
 
 ### 代理服务注册
 
@@ -241,13 +241,13 @@ fun registerProxyService(serviceName: String)
 
 Android R+：注册 `IServiceCallback` 监听同名真实服务上线，捕获后 `linkToDeath` 并把自身 `addService(serviceName, this)` 占位。真实服务出现后，后续 transact 转发给 `originService`；服务死亡时 `binderDied()` 清空引用。
 
-### requestApplicationService
+### attachProcess
 
 ```kotlin
-override fun requestApplicationService(uid, pid, processName, heartBeat): ILSPApplicationService?
+override fun attachProcess(uid, pid, processName, heartBeat): IFrameworkService?
 ```
 
-仅接受 `uid == 1000 && processName == "system" && heartBeat != null`，置 `systemServerRequested = true`，成功注册心跳后返回 `ApplicationService` 单例。
+仅接受 `uid == 1000 && processName == "system" && heartBeat != null`，置 `systemServerRequested = true`，成功注册心跳后返回 `FrameworkService` 单例。
 
 ### onTransact 转发
 
@@ -256,14 +256,14 @@ override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Bo
 ```
 
 - `originService` 存在 → 直接转发（system_server 重启场景）
-- `BRIDGE_TRANSACTION_CODE` → 解析 uid/pid/processName/heartBeat，调 `requestApplicationService`，回写 strongBinder
-- `DEX_TRANSACTION_CODE` / `OBFUSCATION_MAP_TRANSACTION_CODE` → 委托 `ApplicationService.onTransact`
+- `BRIDGE_TRANSACTION_CODE` → 解析 uid/pid/processName/heartBeat，调 `attachProcess`，回写 strongBinder
+- `DEX_TRANSACTION_CODE` / `OBFUSCATION_MAP_TRANSACTION_CODE` → 委托 `FrameworkService.onTransact`
 
 ---
 
 ## InjectedModuleService
 
-`class InjectedModuleService(private val packageName: String) : ILSPInjectedModuleService.Stub()` — 注入态模块（非通过 ContentProvider 而由 daemon 直接持有）的偏好与文件服务。
+`class InjectedModuleService(private val packageName: String) : IModuleService.Stub()` — 注入态模块（非通过 ContentProvider 而由 daemon 直接持有）的偏好与文件服务。
 
 ### 偏好回调管理
 

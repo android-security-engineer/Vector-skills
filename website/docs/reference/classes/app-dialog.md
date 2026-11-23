@@ -1,7 +1,11 @@
 # app · ui/dialog 包
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ui/dialog/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/)
+> 📂 [`app/src/main/java/org/lsposed/manager/ui/dialog/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/)
 > 🟦 管理器的对话框组件
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 包职责
 
@@ -9,7 +13,7 @@
 
 ## 类协作
 
-两个类构成"宿主 + 基座"关系：[`WelcomeDialog`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/WelcomeDialog.java) 是 `DialogFragment` 子类，在 `onCreateDialog` 中 `new BlurBehindDialogBuilder(...)` 构造对话框；[`BlurBehindDialogBuilder`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/BlurBehindDialogBuilder.java) 是全 app 对话框的统一基座，重写 `create()` 在生成的 `AlertDialog` 上挂窗口模糊监听。
+两个类构成"宿主 + 基座"关系：[`WelcomeDialog`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/WelcomeDialog.java) 是 `DialogFragment` 子类，在 `onCreateDialog` 中 `new BlurBehindDialogBuilder(...)` 构造对话框；[`BlurBehindDialogBuilder`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/BlurBehindDialogBuilder.java) 是全 app 对话框的统一基座，重写 `create()` 在生成的 `AlertDialog` 上挂窗口模糊监听。
 
 ```mermaid
 classDiagram
@@ -101,7 +105,7 @@ flowchart TD
 
 ## WelcomeDialog
 
-[`WelcomeDialog.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/WelcomeDialog.java) — `public class WelcomeDialog extends DialogFragment`
+[`WelcomeDialog.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/WelcomeDialog.java) — `public class WelcomeDialog extends DialogFragment`
 
 **欢迎对话框**。由 `HomeFragment.onCreate` 调用 `showIfNeed(...)` 触发。根据 `App.isParasitic` 走两条分支：
 
@@ -182,7 +186,7 @@ sequenceDiagram
 
 ## BlurBehindDialogBuilder
 
-[`BlurBehindDialogBuilder.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/dialog/BlurBehindDialogBuilder.java) — `public class BlurBehindDialogBuilder extends MaterialAlertDialogBuilder`
+[`BlurBehindDialogBuilder.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/dialog/BlurBehindDialogBuilder.java) — `public class BlurBehindDialogBuilder extends MaterialAlertDialogBuilder`
 
 **带背景模糊的对话框 Builder**。重写 `create()`，在生成的 `AlertDialog` 上挂窗口模糊监听，跨 Android R/S 版本实现对话框背后的背景模糊效果。全 app 的 `BlurBehindDialogBuilder` 调用点（`HomeFragment`、`ModulesFragment`、`CompileDialogFragment`、`RepoItemFragment` 等）都用它替代原生 Builder。
 

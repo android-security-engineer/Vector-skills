@@ -1,19 +1,19 @@
-# 🧩 ILSPInjectedModuleService · 模块与宿主/Daemon 通信桥
+# 🧩 IModuleService · 模块与宿主/Daemon 通信桥
 
-`InjectedModuleService` 实现 `ILSPInjectedModuleService`，是注入到模块进程内的服务端，提供框架属性、远程偏好与远程文件访问。
+`InjectedModuleService` 实现 `IModuleService`，是注入到模块进程内的服务端，提供框架属性、远程偏好与远程文件访问。
 
 > 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/InjectedModuleService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/InjectedModuleService.kt)
-> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleService.kt)（推模式 binder 投递）
-> 📡 services AIDL · `ILSPInjectedModuleService`
+> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ModuleAppService.kt)（推模式 binder 投递）
+> 📡 services AIDL · `IModuleService`
 
 ## 职责
 
-`class InjectedModuleService(private val packageName: String) : ILSPInjectedModuleService.Stub()` 是**每模块实例**的服务端，由 daemon 创建并投递到模块进程。模块进程通过它读取框架能力、订阅偏好变更、读写远程文件。
+`class InjectedModuleService(private val packageName: String) : IModuleService.Stub()` 是**每模块实例**的服务端，由 daemon 创建并投递到模块进程。模块进程通过它读取框架能力、订阅偏好变更、读写远程文件。
 
 ## 接口契约
 
 ```aidl
-interface ILSPInjectedModuleService {
+interface IModuleService {
     long getFrameworkProperties();
     Bundle requestRemotePreferences(String group, IRemotePreferenceCallback callback);
     ParcelFileDescriptor openRemoteFile(String path);
@@ -77,7 +77,7 @@ val provider = activityManager?.getContentProviderExternal(authority, userId, nu
 provider.call(..., SEND_BINDER, null, extra)  // extra.putBinder("binder", asBinder())
 ```
 
-模块进程的目标 ContentProvider（authority = `包名 + AUTHORITY_SUFFIX`）收到 call 后取出 binder，转为 `ILSPInjectedModuleService`。这绕过了 `bindService` 的可见性限制。
+模块进程的目标 ContentProvider（authority = `包名 + AUTHORITY_SUFFIX`）收到 call 后取出 binder，转为 `IModuleService`。这绕过了 `bindService` 的可见性限制。
 
 ## 与 ModuleService 的关系
 
@@ -88,4 +88,4 @@ provider.call(..., SEND_BINDER, null, extra)  // extra.putBinder("binder", asBin
 - 推模式投递见 [reference/classes/daemon/module-service](../daemon/module-service)
 - 偏好存储见 [reference/classes/daemon/preference-store](../daemon/preference-store)
 - 远程偏好配方见 [cookbook/remote-preference](../../../cookbook/remote-preference)
-- AIDL 契约见 [reference/aidl/ilspinjectedmoduleservice](../../aidl/ilspinjectedmoduleservice)
+- AIDL 契约见 [reference/aidl/imoduleservice](../../aidl/imoduleservice)

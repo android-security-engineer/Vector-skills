@@ -1,7 +1,11 @@
 # 🏡 HomeFragment
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ui/fragment/HomeFragment.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/fragment/HomeFragment.java)
+> 📂 [`app/src/main/java/org/lsposed/manager/ui/fragment/HomeFragment.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/fragment/HomeFragment.java)
 > 🟦 app 模块 · 首页状态卡
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 类职责
 
@@ -25,7 +29,7 @@ dex2oat 异常条件：`getDex2OatWrapperCompatibility() != DEX2OAT_OK && !dex2o
 
 ## 诊断信息
 
-状态摘要格式：`getXposedVersionName() (getXposedVersionCode())`。dex2oat 兼容性按 `ILSPManagerService.DEX2OAT_*` 常量映射到 `supported` / `unsupported (crashed|mount_failed|selinux_permissive|sepolicy_incorrect)`；Android 10 以下直接标 unsupported。
+状态摘要格式：`getXposedVersionName() (getXposedVersionCode())`。dex2oat 兼容性按 `IManagerService.DEX2OAT_*` 常量映射到 `supported` / `unsupported (crashed|mount_failed|selinux_permissive|sepolicy_incorrect)`；Android 10 以下直接标 unsupported。
 
 `copyInfo` 把 API/dex2oat/框架版本/管理器包名/系统版本/设备/ABI 拼成纯文本写入剪贴板。
 

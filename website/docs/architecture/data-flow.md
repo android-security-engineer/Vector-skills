@@ -25,7 +25,7 @@ sequenceDiagram
     APP->>SS: 查 activity 服务，发 _VEC(GET_BINDER)
     SS->>DAEMON: 转发 UID/PID/进程名/心跳
     DAEMON->>DAEMON: 读 DaemonState 核对作用域
-    DAEMON-->>SS: ApplicationService Binder
+    DAEMON-->>SS: IFrameworkService Binder
     SS-->>APP: 转交 Binder
     APP->>DAEMON: 拉框架 DEX（SharedMemory）+ 混淆映射
     APP->>DAEMON: 拉本进程模块列表
@@ -56,7 +56,7 @@ graph LR
 
 ### 配置写入的精确链路
 
-管理器经 `ILSPManagerService` 调 [`ManagerService`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt) 的 `enableModule`/`disableModule`/`setModuleScope`，落到 [`ModuleDatabase`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/ModuleDatabase.kt) 写 SQLite `modules`/`scope` 表，事务化 `insertWithOnConflict(CONFLICT_IGNORE)`。每次成功变更都调 `ConfigCache.requestCacheUpdate()`——往 `Channel<Unit>(Channel.CONFLATED)` `trySend` 一个请求，旧请求被丢弃只留最新。
+管理器经 `IManagerService` 调 [`ManagerService`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ManagerService.kt) 的 `enableModule`/`disableModule`/`setModuleScope`，落到 [`ModuleDatabase`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/ModuleDatabase.kt) 写 SQLite `modules`/`scope` 表，事务化 `insertWithOnConflict(CONFLICT_IGNORE)`。每次成功变更都调 `ConfigCache.requestCacheUpdate()`——往 `Channel<Unit>(Channel.CONFLATED)` `trySend` 一个请求，旧请求被丢弃只留最新。
 
 后台协程消费该 channel 跑 `performCacheUpdate`：查 `modules WHERE enabled=1`、按用户遍历 `getPackageInfoCompat` 找 APK、用 `FileSystem.loadModule` 预加载 `PreLoadedApk`（`SharedMemory` 预映射 DEX），再查 `scope INNER JOIN modules` 构建进程作用域映射。最关键的一步是原子交换：
 
@@ -88,14 +88,14 @@ graph TD
 | 应用发 `GET_BINDER` | 进程名 + 心跳 BBinder | Binder（`_VEC` 事务码搭便车） |
 | system_server 转发 | UID/PID/心跳 | Binder 转给 Daemon |
 | Daemon 核对作用域 | 读 DaemonState | 内存读，无锁 |
-| 返回 | ApplicationService Binder | 写回应用回复 parcel |
+| 返回 | IFrameworkService Binder | 写回应用回复 parcel |
 
 > [!TIP]
-> 作用域核对在 [VectorService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt) 的 `requestApplicationService`：先认 `Binder.getCallingUid()==1000`，再 `ApplicationService.hasRegister` 去重，最后 `ConfigCache.shouldSkipProcess(ProcessScope)` 查 `state.scopes.containsKey`。寄生管理器走 `tryRegisterManagerProcess` 旁路（命中 `managerUid` 且进程名匹配）。
+> 作用域核对在 [VectorService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/VectorService.kt) 的 `attachProcess`：先认 `Binder.getCallingUid()==1000`，再 `FrameworkService.hasRegister` 去重，最后 `ConfigCache.shouldSkipProcess(ProcessScope)` 查 `state.scopes.containsKey`。寄生管理器走 `tryRegisterManagerProcess` 旁路（命中 `managerUid` 且进程名匹配）。
 
-### 模块列表的分流（getModulesList）
+### 模块列表的分流（getModules）
 
-拿到 `ApplicationService` Binder 后，应用调 `getModulesList()` / `getLegacyModulesList()` 拉本进程模块。[ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 的 `getAllModules()` 按调用方身份分流：
+拿到 `FrameworkService` Binder 后，应用调 `getModules()` / `getLegacyModules()` 拉本进程模块。[FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 的 `getAllModules()` 按调用方身份分流：
 
 | 调用方身份 | 判定 | 返回 |
 | :--- | :--- | :--- |
@@ -103,17 +103,17 @@ graph TD
 | 寄生管理器 | `ManagerService.isRunningManager(pid, uid)` | `emptyList()`（管理器自身不注入模块） |
 | 普通应用 | 其他已注册进程 | `ConfigCache.getModulesForProcess(processName, uid)`（查 `state.scopes`） |
 
-`getModulesList` 与 `getLegacyModulesList` 再按 `module.file.legacy` 拆分：现代 libxposed 模块走推模式注入（见 [IPC](./ipc)），经典 Xposed 模块走拉模式。`getPrefsPath` 还会按模块 UID 做 `chown`/`chmod`（根目录 755、子目录 711、文件 744），让目标进程能读自己的偏好。
+`getModules` 与 `getLegacyModules` 再按 `module.file.legacy` 拆分：现代 libxposed 模块走推模式注入（见 [IPC](./ipc)），经典 Xposed 模块走拉模式。`getPrefsPath` 还会按模块 UID 做 `chown`/`chmod`（根目录 755、子目录 711、文件 744），让目标进程能读自己的偏好。
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant APP as 应用进程
-    participant AS as ApplicationService
+    participant AS as FrameworkService
     participant CC as ConfigCache
     participant ST as DaemonState（不可变快照）
 
-    APP->>AS: getModulesList() (AIDL)
+    APP->>AS: getModules() (AIDL)
     AS->>AS: ensureRegistered() 校验心跳
     AS->>AS: getCallingUid/Pid → ProcessKey
     alt system_server
@@ -125,7 +125,7 @@ sequenceDiagram
         AS->>CC: getModulesForProcess(name, uid)
         CC->>ST: state.scopes[ProcessScope]（无锁读）
     end
-    AS-->>APP: List<Module>（filter !legacy）
+    AS-->>APP: List<LoadedModule>（filter !legacy）
 ```
 
 ### 阶段 3：资产交付（内存加载）
@@ -135,7 +135,7 @@ sequenceDiagram
 ```text
    Daemon (root)                          Application (sandboxed)
    ┌──────────────────────┐               ┌──────────────────────────┐
-   │ FileSystem           │   _DEX 事务    │ ApplicationService.onTransact│
+   │ FileSystem           │   _DEX 事务    │ FrameworkService.onTransact│
    │ .getPreloadDex()     │◄──────────────│  reply: shm.writeToParcel  │
    │  └─ SharedMemory     │   (parcel 含  │  + writeLong(shm.size)     │
    │     (ashmem fd +     │   fd + size)  │        │                   │
@@ -170,7 +170,7 @@ graph LR
 ```
 
 > [!TIP]
-> DEX 投递在 [ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 的 `onTransact(DEX_TRANSACTION_CODE)`：`FileSystem.getPreloadDex` 返回 `SharedMemory`，`writeToParcel` 后再 `writeLong(shm.size)`。混淆映射走 `OBFUSCATION_MAP_TRANSACTION_CODE`，成对写字符串（`signatures.size * 2` 计数），`isDexObfuscateEnabled` 关闭时回写原名——这样 native 侧无需分支判断。native 消费方在 [ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 的 `FetchFrameworkDex`/`FetchObfuscationMap`，`detachFd` 取 FD 后 `close(dex_fd)`（mmap 已复制）。`getPreloadDex` 在 `ConfigCache.scope.launch` 时已预映射（`isDexObfuscateEnabled` 决定取混淆版还是原版 DEX），首次 IPC 调用无需等映射。
+> DEX 投递在 [FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 的 `onTransact(DEX_TRANSACTION_CODE)`：`FileSystem.getPreloadDex` 返回 `SharedMemory`，`writeToParcel` 后再 `writeLong(shm.size)`。混淆映射走 `OBFUSCATION_MAP_TRANSACTION_CODE`，成对写字符串（`signatures.size * 2` 计数），`isDexObfuscateEnabled` 关闭时回写原名——这样 native 侧无需分支判断。native 消费方在 [ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 的 `FetchFrameworkDex`/`FetchObfuscationMap`，`detachFd` 取 FD 后 `close(dex_fd)`（mmap 已复制）。`getPreloadDex` 在 `ConfigCache.scope.launch` 时已预映射（`isDexObfuscateEnabled` 决定取混淆版还是原版 DEX），首次 IPC 调用无需等映射。
 
 ### 阶段 4：Hook 生效（ART 改写）
 
@@ -216,7 +216,7 @@ sequenceDiagram
 详见 [进程生命周期与心跳](./lifecycle)。
 
 > [!TIP]
-> 死亡清理的容器是 [ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 的 `ConcurrentHashMap<ProcessKey, ProcessInfo>`，`ProcessInfo` 自身就是 `DeathRecipient`——构造时 `heartBeat.linkToDeath(this, 0)`，`binderDied` 里 `unlinkToDeath` + `processes.remove(key)`。`ModuleService.uidGone` 路径清 `uidSet` 但**不**直接改 `state`，状态变更仍走 `requestCacheUpdate` 写路径，保证无锁读安全。
+> 死亡清理的容器是 [FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 的 `ConcurrentHashMap<ProcessKey, ProcessInfo>`，`ProcessInfo` 自身就是 `DeathRecipient`——构造时 `heartBeat.linkToDeath(this, 0)`，`binderDied` 里 `unlinkToDeath` + `processes.remove(key)`。`ModuleService.uidGone` 路径清 `uidSet` 但**不**直接改 `state`，状态变更仍走 `requestCacheUpdate` 写路径，保证无锁读安全。
 
 ## 小结
 

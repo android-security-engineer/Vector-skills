@@ -34,7 +34,7 @@ private enum class Action {
 }
 
 @Volatile private var serviceBinder: IBinder? = null
-@Volatile private var service: IDaemonService? = null
+@Volatile private var service: IVectorDaemon? = null
 ```
 
 `TRANSACTION_CODE` 与 native `IPCBridge::kBridgeTransactionCode` 一致（`('_'<<24)|('V'<<16)|('E'<<8)|'C'`）。
@@ -49,7 +49,7 @@ private val serviceRecipient: DeathRecipient = DeathRecipient {
     service = null
 }
 
-@JvmStatic fun getService(): IDaemonService? = service
+@JvmStatic fun getService(): IVectorDaemon? = service
 ```
 
 Daemon 崩溃时 `serviceBinder` 收到死亡通知，清理引用，下次请求会重新初始化。
@@ -64,7 +64,7 @@ private fun receiveFromBridge(binder: IBinder?)
 
 1. `Binder.clearCallingIdentity()` 保护调用身份，清理旧 death recipient。
 2. `Binder_allowBlocking(binder)` 允许阻塞调用（fork 同步路径常需要）。
-3. `IDaemonService.Stub.asInterface` 包装，`linkToDeath(serviceRecipient)` 注册死亡监听。
+3. `IVectorDaemon.Stub.asInterface` 包装，`linkToDeath(serviceRecipient)` 注册死亡监听。
 4. system_server 场景：取 `ActivityThread.applicationThread` 与 system context，调 `service.dispatchSystemServerContext(atBinder, activityToken)` 把系统上下文交给 Daemon。
 
 ### execTransact（JNI 入口）
@@ -100,7 +100,7 @@ graph TD
     ROOT -->|否| REJ["false"]:::fail
     SB -->|否| GB{"Action.GET_BINDER?"}:::cond
     GB -->|是| RP["readString() + readStrongBinder(heartBeat)"]:::step
-    RP --> REQ["service.requestApplicationService<br/>(uid, pid, processName, heartBeat)"]:::step
+    RP --> REQ["service.attachProcess<br/>(uid, pid, processName, heartBeat)"]:::step
     REQ --> OK{"appService != null?"}:::cond
     OK -->|是| WR["reply.writeNoException()<br/>writeStrongBinder(appService) → true"]:::step
     OK -->|否| REJ
@@ -114,7 +114,7 @@ graph TD
 | Action | 调用者 | 行为 |
 | :--- | :--- | :--- |
 | `SEND_BINDER` | 仅 root（UID 0） | Daemon 推送 system service binder，`receiveFromBridge` 初始化连接 |
-| `GET_BINDER` | 任意进程 | 读 `processName` + heartbeat binder，调 `IDaemonService.requestApplicationService` 返回 app 专属 service binder |
+| `GET_BINDER` | 任意进程 | 读 `processName` + heartbeat binder，调 `IVectorDaemon.attachProcess` 返回 app 专属 service binder |
 
 `GET_BINDER` 的 heartbeat binder 让 Daemon 在调用进程死亡时收到通知清理资源。
 

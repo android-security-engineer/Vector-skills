@@ -57,7 +57,7 @@ graph LR
 | `managerUid` | `Int` | `-1` | 已验证管理器 UID，-1 表示未安装 |
 | `miscPath` | `Path?` | `null` | 模块偏好/misc 数据根目录 |
 | `modules` | `Map<String, Module>` | `emptyMap()` | 包名 → 已加载模块 |
-| `scopes` | `Map<ProcessScope, List<Module>>` | `emptyMap()` | 进程作用域 → 生效模块列表 |
+| `scopes` | `Map<ProcessScope, List<LoadedModule>>` | `emptyMap()` | 进程作用域 → 生效模块列表 |
 
 ---
 
@@ -92,10 +92,10 @@ fun updateManager(uninstalled: Boolean)
 fun isManager(uid: Int): Boolean
 
 // 返回某进程应加载的模块（system_server 走专用路径）
-fun getModulesForProcess(processName: String, uid: Int): List<Module>
+fun getModulesForProcess(processName: String, uid: Int): List<LoadedModule>
 
 // system_server 专用：含 SELinux execmem 检查与 PackageParser 回退
-fun getModulesForSystemServer(): List<Module>
+fun getModulesForSystemServer(): List<LoadedModule>
 
 // 由 uid 反查模块（appId = uid % PER_USER_RANGE）
 fun getModuleByUid(uid: Int): Module?
@@ -127,7 +127,7 @@ fun getPrefsPath(packageName: String, uid: Int): String
 1. 查询 `modules` 表中 `enabled=1` 的行，逐包跨用户解析 `PackageInfo`
 2. 复用旧快照中路径未变的模块（避免重复 `loadModule`）；否则提取 APK、`FileSystem.loadModule` 加载到 SharedMemory
 3. 标记无法解析的包为 `obsoleteModules`，清理 DB
-4. 查询 `scope INNER JOIN modules`，对每个作用域应用枚举其所有进程名，构建 `ProcessScope → List<Module>`；模块自身包名匹配时跨用户扩展
+4. 查询 `scope INNER JOIN modules`，对每个作用域应用枚举其所有进程名，构建 `ProcessScope → List<LoadedModule>`；模块自身包名匹配时跨用户扩展
 5. **原子交换**：`state = oldState.copy(modules = newModules, scopes = newScopes)`
 
 `ensureCacheReady()` 在系统 binder 就绪时触发首次更新并置 `isCacheReady=true`，采用双重检查锁。

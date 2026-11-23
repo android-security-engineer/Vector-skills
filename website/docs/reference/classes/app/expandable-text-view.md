@@ -1,7 +1,11 @@
 # 📝 ExpandableTextView · 文本与 WebView 控件
 
-> 📂 [`app/src/main/java/org/lsposed/manager/ui/widget/`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/)
+> 📂 [`app/src/main/java/org/lsposed/manager/ui/widget/`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/)
 > 🟦 app 模块 · 富文本展示控件集
+
+> [!WARNING]
+> **`app` 模块在 v2.2 已被删除**，由 Compose 重写的 [`manager`](../../modules/manager) 取代。本页记录的是历史实现，源码链接固定在删除前的最后一个提交 `29dd7f79`。
+
 
 ## 包职责
 
@@ -9,7 +13,7 @@
 
 ## 类协作
 
-三个控件各自继承不同基类，但都解决"父级手势/排版与子控件冲突"的细分问题：[`ExpandableTextView`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/ExpandableTextView.java) 在首帧 `onPreDraw` 后追加展开/收起 `ClickableSpan`；[`LinkifyTextView`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/LinkifyTextView.java) 在 `ACTION_DOWN` 时暂存命中 span 交父级处理；[`ScrollWebView`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/ScrollWebView.java) 与父级 `RecyclerView` 协商拦截。
+三个控件各自继承不同基类，但都解决"父级手势/排版与子控件冲突"的细分问题：[`ExpandableTextView`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/ExpandableTextView.java) 在首帧 `onPreDraw` 后追加展开/收起 `ClickableSpan`；[`LinkifyTextView`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/LinkifyTextView.java) 在 `ACTION_DOWN` 时暂存命中 span 交父级处理；[`ScrollWebView`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/ScrollWebView.java) 与父级 `RecyclerView` 协商拦截。
 
 ```mermaid
 classDiagram
@@ -105,7 +109,7 @@ flowchart TD
 
 ## ExpandableTextView
 
-[`ExpandableTextView.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/ExpandableTextView.java) —— `public class ExpandableTextView extends MaterialTextView` —— 首次 `onPreDraw` 测得真实行数后，若超过 `maxLines`，则在末行追加"展开"/"收起" `ClickableSpan`，点击通过 `TransitionManager.beginDelayedTransition` 平滑切换。
+[`ExpandableTextView.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/ExpandableTextView.java) —— `public class ExpandableTextView extends MaterialTextView` —— 首次 `onPreDraw` 测得真实行数后，若超过 `maxLines`，则在末行追加"展开"/"收起" `ClickableSpan`，点击通过 `TransitionManager.beginDelayedTransition` 平滑切换。
 
 ### 关键字段
 
@@ -146,7 +150,7 @@ public void onRestoreInstanceState(Parcelable state)
 
 ## LinkifyTextView
 
-[`LinkifyTextView.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/LinkifyTextView.java) —— `public class LinkifyTextView extends androidx.appcompat.widget.AppCompatTextView` —— 在 `ACTION_DOWN` 时解析命中的 `ClickableSpan` 暂存到 `mCurrentSpan`，随后 `super.onTouchEvent` 返回，让父级（ripple 容器）处理点击；避免普通 `LinkMovementMethod` 把整块区域据为己有。
+[`LinkifyTextView.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/LinkifyTextView.java) —— `public class LinkifyTextView extends androidx.appcompat.widget.AppCompatTextView` —— 在 `ACTION_DOWN` 时解析命中的 `ClickableSpan` 暂存到 `mCurrentSpan`，随后 `super.onTouchEvent` 返回，让父级（ripple 容器）处理点击；避免普通 `LinkMovementMethod` 把整块区域据为己有。
 
 ```java
 public ClickableSpan getCurrentSpan()
@@ -159,7 +163,7 @@ public boolean onTouchEvent(@NonNull MotionEvent event)
 
 ## ScrollWebView
 
-[`ScrollWebView.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/ui/widget/ScrollWebView.java) —— `public class ScrollWebView extends WebView` —— 解决 WebView 嵌套在 RecyclerView 中时手势冲突。`ACTION_DOWN` 时向上找第一个非 `BorderRecyclerView` 的 `RecyclerView` 父级并 `requestDisallowInterceptTouchEvent(true)`；当横向滚动越界（`onOverScrolled` 的 `clampedX`）再释放拦截，把横向滑动让回外层。
+[`ScrollWebView.java`](https://github.com/android-security-engineer/Vector-skills/blob/29dd7f79/app/src/main/java/org/lsposed/manager/ui/widget/ScrollWebView.java) —— `public class ScrollWebView extends WebView` —— 解决 WebView 嵌套在 RecyclerView 中时手势冲突。`ACTION_DOWN` 时向上找第一个非 `BorderRecyclerView` 的 `RecyclerView` 父级并 `requestDisallowInterceptTouchEvent(true)`；当横向滚动越界（`onOverScrolled` 的 `clampedX`）再释放拦截，把横向滑动让回外层。
 
 ```java
 @Override

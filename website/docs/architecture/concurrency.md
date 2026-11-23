@@ -48,7 +48,7 @@ classDiagram
         +managerUid: Int
         +miscPath: Path
         +modules: Map~String,Module~
-        +scopes: Map~ProcessScope,List~Module~~
+        +scopes: Map~ProcessScope,List~LoadedModule~~
         copy() DaemonState
     }
     class ProcessScope {

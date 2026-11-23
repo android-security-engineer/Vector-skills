@@ -14,7 +14,7 @@
 fun start(): Boolean
 ```
 
-`VectorServiceClient.requestInjectedManagerBinder(binderList)` 拿到管理器 APK 的 `ParcelFileDescriptor`，`detachFd()` 存 `managerFd`；`binderList[0]` 包装成 `ILSPManagerService`。成功则调 `hookForManager(managerService)` 装钩并返回 `true`，异常返回 `false`。由 `Main.forkCommon` 在检测到 `niceName == ManagerPackageName` 时调用。
+`VectorServiceClient.openManagerApk(binderList)` 拿到管理器 APK 的 `ParcelFileDescriptor`，`detachFd()` 存 `managerFd`；`binderList[0]` 包装成 `IManagerService`。成功则调 `hookForManager(managerService)` 装钩并返回 `true`，异常返回 `false`。由 `Main.forkCommon` 在检测到 `niceName == ManagerPackageName` 时调用。
 
 ## getManagerPkgInfo · 混合包信息
 
@@ -101,5 +101,5 @@ flowchart TD
 
 - [main-fork-common · 调用入口](./main-fork-common)
 - [manager-service · obtainManagerBinder/APK](../daemon/manager-service)
-- [application-service · requestInjectedManagerBinder](../daemon/application-service)
+- [application-service · openManagerApk](../daemon/application-service)
 - legacy 钩子机制见 [legacy · callbacks](../legacy-callbacks)

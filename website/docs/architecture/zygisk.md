@@ -107,7 +107,7 @@ sequenceDiagram
 1. 检测 ZTE 设备特性 `ro.vendor.product.ztename`，命中则把 `argv[0]` 设回 `system_server`（设备专项 workaround）。
 2. 根据 `args->runtime_flags` 的 `LATE_INJECT` 位（NeoZygisk 定义）选择会合服务名：正常用 `serial`，延迟注入用 `serial_vector`。
 3. 用 `RequestSystemServerBinder` **轮询最多 10 秒**取该服务 Binder（Daemon 与 system_server 并行启动，慢机上 daemon 可能晚几秒 `addService`）。
-4. 经该 Binder 发 `_VEC` 拉取 Daemon 主 `IDaemonService` Binder（`RequestManagerBinderFromSystemServer`，写入 UID/PID/进程名/心跳）。
+4. 经该 Binder 发 `_VEC` 拉取 Daemon 主 `IVectorDaemon` Binder（`RequestManagerBinderFromSystemServer`，写入 UID/PID/进程名/心跳）。
 5. 用拿到的 Binder 取框架 DEX FD 与混淆映射，`LoadDex` → `InitArtHooker` → `InitHooks` → `SetupEntryClass`。
 6. `HookBridge` 安装 JNI Binder Trap（见上文）。
 7. 最后 `FindAndCall("forkCommon", ...)` 把控制权交给 [Main.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/core/Main.kt)。
@@ -124,8 +124,8 @@ sequenceDiagram
 1. `postAppSpecialize` 中，应用查询 `activity` 服务（常量 `kBridgeServiceName = "activity"`）。
 2. 发 `_VEC` 事务，动作 `kActionGetBinder(2)`，附带进程名 `nice_name` 和新分配的心跳 `BBinder`。
 3. `system_server` 内的 Trap 在 Activity Manager 处理前截获（`CallBooleanMethodV_Hook` 命中 `execTransact`）。
-4. `system_server` 的 `BridgeService` 把应用 UID/PID/心跳转发给 Daemon 的 `SystemServerService.requestApplicationService`。
-5. Daemon 评估作用域（`SystemServerService` 仅接受 `uid==1000 && processName=="system"` 的请求；应用请求经 `ApplicationService.registerHeartBeat` 注册），批准则生成 `ILSPApplicationService` Binder 写回应用 reply parcel。
+4. `system_server` 的 `BridgeService` 把应用 UID/PID/心跳转发给 Daemon 的 `SystemServerService.attachProcess`。
+5. Daemon 评估作用域（`SystemServerService` 仅接受 `uid==1000 && processName=="system"` 的请求；应用请求经 `FrameworkService.registerHeartBeat` 注册），批准则生成 `IFrameworkService` Binder 写回应用 reply parcel。
 6. 应用用该 Binder 拉取框架 DEX（`kDexTransactionCode`）和混淆映射（`kObfuscationMapTransactionCode`）。
 
 ### 心跳机制

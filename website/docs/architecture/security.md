@@ -27,11 +27,11 @@ graph TD
 
 Vector 用三组自定义 32 位事务码搭便车 Binder，但自定义码也带来风险——任意进程都能向这些码发事务。鉴权与抗滥用是配套设计。
 
-三个事务码（[ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 与 [ApplicationService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt) 双端各定义一份，值必须一致）：
+三个事务码（[ipc_bridge.cpp](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/cpp/ipc_bridge.cpp) 与 [FrameworkService.kt](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt) 双端各定义一份，值必须一致）：
 
 | 事务码常量 | 整数值 | 方向 | 用途 |
 | :--- | :--- | :--- | :--- |
-| `kBridgeTransactionCode` (`_VEC`) | `('_'<<24)\|('V'<<16)\|('E'<<8)\|'C'` | native→system_server / app→system_server | 心跳 + 取 ApplicationService Binder |
+| `kBridgeTransactionCode` (`_VEC`) | `('_'<<24)\|('V'<<16)\|('E'<<8)\|'C'` | native→system_server / app→system_server | 心跳 + 取 IFrameworkService Binder |
 | `kDexTransactionCode` (`_DEX`) | `('_'<<24)\|('D'<<16)\|('E'<<8)\|'X'` | native→Daemon | 拉取框架 DEX（SharedMemory FD） |
 | `kObfuscationMapTransactionCode` (`_OBF`) | `('_'<<24)\|('O'<<16)\|('B'<<8)\|'F'` | native→Daemon | 拉取类名混淆映射 |
 
@@ -41,7 +41,7 @@ Vector 用三组自定义 32 位事务码搭便车 Binder，但自定义码也�
 stateDiagram-v2
     [*] --> 未知: 进程未注册
     未知 --> 已注册: system_server 经 SEND_BINDER<br/>校验 caller UID == 0
-    已注册 --> 授权: ApplicationService.registerHeartBeat<br/>核对作用域
+    已注册 --> 授权: FrameworkService.registerHeartBeat<br/>核对作用域
     授权 --> DEX可拉: transact(_DEX)
     授权 --> OBF可拉: transact(_OBF)
     授权 --> [*]: 进程死亡<br/>heartbeat_binder linkToDeath
@@ -51,7 +51,7 @@ stateDiagram-v2
 三层校验：
 
 1. **SEND_BINDER 仅 root**：[BridgeService.onTransact](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/src/main/kotlin/org/matrix/vector/service/BridgeService.kt) 的 `SEND_BINDER` 动作 `if (Binder.getCallingUid() == 0)` 严格限定只有 Daemon（UID 0）能推送初始 service binder，否则直接 false。这把"谁能初始化 Daemon 连接"锁死到 root。
-2. **心跳注册门槛**：`GET_BINDER` 经 system_server Trap 转发给 Daemon 的 `requestApplicationService`，Daemon 核对调用者作用域后才返回 `ApplicationService` Binder 并 `registerHeartBeat`。未注册进程调任何 `_DEX`/`_OBF` 都被 `ensureRegistered()` 以 `throw RemoteException("Not registered")` 拒绝。
+2. **心跳注册门槛**：`GET_BINDER` 经 system_server Trap 转发给 Daemon 的 `attachProcess`，Daemon 核对调用者作用域后才返回 `FrameworkService` Binder 并 `registerHeartBeat`。未注册进程调任何 `_DEX`/`_OBF` 都被 `ensureRegistered()` 以 `throw RemoteException("Not registered")` 拒绝。
 3. **失败调用者缓存**：native 侧 `BinderCaller` 经 libbinder 符号 `_ZN7android14IPCThreadState13getCallingUidEv` / `getCallingPid` 解析当前调用者 UID+PID（合成 64 位 ID），缓存最近一次 Trap 拒绝的调用者 ID。后续该调用者的 `execTransact` 直接放行到原始实现，避免反复进入 Java Trap 拖慢系统 Binder。
 
 > [!TIP]
@@ -63,7 +63,7 @@ Daemon 把管理器 APK 经 FD 提供给寄生宿主前，必须确认 APK 未�
 
 ```mermaid
 graph TD
-    REQ["ApplicationService.requestInjectedManagerBinder"]:::step
+    REQ["FrameworkService.openManagerApk"]:::step
     REQ --> VER{"InstallerVerifier.verifyInstallerSignature"}
     VER -->|result.isVerified=false| FAIL1["throw IOException"]:::bad
     VER -->|result.isVerified=true| CERT{"mainCert.encoded<br/>== SignInfo.CERTIFICATE?"}
@@ -74,7 +74,7 @@ graph TD
     classDef ok fill:#1a3a1a,stroke:#5cd980,color:#bfffd0
 ```
 
-校验在两个时机触发：[ConfigCache.updateManager](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/ConfigCache.kt) 探测管理器 UID 时验证已安装 APK，以及 `ApplicationService.requestInjectedManagerBinder` 每次返回 FD 前再验一次。校验失败则 `managerUid` 置 -1、FD 不返回，寄生宿主拿不到管理器代码。`SignInfo.CERTIFICATE` 是编译期由 [daemon/build.gradle.kts](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/build.gradle.kts) 的 `generateSignInfo` 任务从 app 模块签名 keystore 提取并注入 BuildConfig 的固定证书字节。
+校验在两个时机触发：[ConfigCache.updateManager](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/data/ConfigCache.kt) 探测管理器 UID 时验证已安装 APK，以及 `FrameworkService.openManagerApk` 每次返回 FD 前再验一次。校验失败则 `managerUid` 置 -1、FD 不返回，寄生宿主拿不到管理器代码。`SignInfo.CERTIFICATE` 是编译期由 [daemon/build.gradle.kts](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/build.gradle.kts) 的 `generateSignInfo` 任务从 app 模块签名 keystore 提取并注入 BuildConfig 的固定证书字节。
 
 ## JNI 表覆盖：拦截 execTransact
 

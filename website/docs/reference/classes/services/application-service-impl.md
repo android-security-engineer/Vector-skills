@@ -1,24 +1,24 @@
-# 🔌 ILSPApplicationService · 注入进程端实现
+# 🔌 IFrameworkService · 注入进程端实现
 
-`ApplicationService` 实现 `ILSPApplicationService`，是被注入的**应用进程**与 daemon 通信的桥梁，提供模块列表、偏好路径、管理器 binder 与共享 DEX。
+`FrameworkService` 实现 `IFrameworkService`，是被注入的**应用进程**与 daemon 通信的桥梁，提供模块列表、偏好路径、管理器 binder 与共享 DEX。
 
-> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt)
-> 📡 services AIDL · `ILSPApplicationService`
+> 📂 [`daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt)
+> 📡 services AIDL · `IFrameworkService`
 
 ## 职责
 
-[`object ApplicationService : ILSPApplicationService.Stub()`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L27) 是注入进程获取运行时信息的服务端。每个应用进程通过 `requestApplicationService` 注册心跳后，即可调用本服务的接口。
+[`object FrameworkService : IFrameworkService.Stub()`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L27) 是注入进程获取运行时信息的服务端。每个应用进程通过 `attachProcess` 注册心跳后，即可调用本服务的接口。
 
 ## 核心方法
 
 | 方法 | 职责 | 关键逻辑 |
 | :--- | :--- | :--- |
-| [`getAllModules`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L90-L99) | 按调用方身份返回模块集 | system_server→`getModulesForSystemServer`，管理器→空，普通应用→`getModulesForProcess` |
-| [`getModulesList`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L101) | 现代模块列表 | 过滤 `file.legacy==false` |
-| [`getLegacyModulesList`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L103) | legacy 模块列表 | 过滤 `file.legacy==true` |
-| [`getPrefsPath`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L107-L110) | 返回模块共享偏好路径 | `ConfigCache.getPrefsPath(pkg, uid)` |
-| [`requestInjectedManagerBinder`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L112-L131) | 寄生管理器 APK + Binder | 校验调用方为管理器，`InstallerVerifier` 校验签名 |
-| [`onTransact`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/ApplicationService.kt#L46-L68) | 自定义事务码分发 | DEX / OBFUSCATION_MAP 事务 |
+| [`getAllModules`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L90-L99) | 按调用方身份返回模块集 | system_server→`getModulesForSystemServer`，管理器→空，普通应用→`getModulesForProcess` |
+| [`getModules`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L101) | 现代模块列表 | 过滤 `file.legacy==false` |
+| [`getLegacyModules`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L103) | legacy 模块列表 | 过滤 `file.legacy==true` |
+| [`getPrefsPath`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L107-L110) | 返回模块共享偏好路径 | `ConfigCache.getPrefsPath(pkg, uid)` |
+| [`openManagerApk`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L112-L131) | 寄生管理器 APK + Binder | 校验调用方为管理器，`InstallerVerifier` 校验签名 |
+| [`onTransact`](https://github.com/android-security-engineer/Vector-skills/blob/master/daemon/src/main/kotlin/org/matrix/vector/daemon/ipc/FrameworkService.kt#L46-L68) | 自定义事务码分发 | DEX / OBFUSCATION_MAP 事务 |
 | `registerHeartBeat` | 注册进程心跳 | `ProcessInfo.linkToDeath` |
 | `ensureRegistered` | 越权防护 | `getCallingUid/Pid` 查表，未注册抛 `RemoteException` |
 
@@ -26,21 +26,21 @@
 
 ```mermaid
 classDiagram
-    class ILSPApplicationService_Stub {
+    class IFrameworkService_Stub {
         <<AIDL Stub>>
     }
-    class ApplicationService {
+    class FrameworkService {
         <<object>>
         -ConcurrentHashMap processes
         +registerHeartBeat(uid,pid,name,heartBeat) boolean
         +hasRegister(uid,pid) boolean
         -ensureRegistered() ProcessInfo
-        -getAllModules() List~Module~
-        +getModulesList() List~Module~
-        +getLegacyModulesList() List~Module~
+        -getAllModules() List~LoadedModule~
+        +getModules() List~LoadedModule~
+        +getLegacyModules() List~LoadedModule~
         +isLogMuted() boolean
         +getPrefsPath(pkg) String
-        +requestInjectedManagerBinder(binderList) PFD?
+        +openManagerApk(binderList) PFD?
         +onTransact(code,data,reply,flags) boolean
     }
     class ProcessKey {
@@ -57,8 +57,8 @@ classDiagram
         <<interface>>
     }
 
-    ILSPApplicationService_Stub <|-- ApplicationService : extends
-    ApplicationService "1" o-- "many ProcessInfo" : processes map
+    IFrameworkService_Stub <|-- FrameworkService : extends
+    FrameworkService "1" o-- "many ProcessInfo" : processes map
     ProcessInfo --> ProcessKey : key
     IBinder_DeathRecipient <|.. ProcessInfo : implements
     note for ProcessInfo "init: linkToDeath + 写入 processes map\nbinderDied: unlinkToDeath + remove"
@@ -67,12 +67,12 @@ classDiagram
 ## 接口契约
 
 ```aidl
-interface ILSPApplicationService {
+interface IFrameworkService {
     boolean isLogMuted();
-    List<Module> getLegacyModulesList();
-    List<Module> getModulesList();
+    List<LoadedModule> getLegacyModules();
+    List<LoadedModule> getModules();
     String getPrefsPath(String packageName);
-    ParcelFileDescriptor requestInjectedManagerBinder(out List<IBinder> binder);
+    ParcelFileDescriptor openManagerApk(out List<IBinder> binder);
 }
 ```
 
@@ -93,8 +93,8 @@ graph TD
     classDef note fill:#1a2030,stroke:#6b7689,color:#cdd6e3
 ```
 
-- `getModulesList()` 过滤掉 legacy 模块；
-- `getLegacyModulesList()` 只返回 legacy 模块；
+- `getModules()` 过滤掉 legacy 模块；
+- `getLegacyModules()` 只返回 legacy 模块；
 - system_server 进程取 `ConfigCache.getModulesForSystemServer()`；
 - 管理器进程返回空（管理器不装载业务模块）。
 
@@ -149,11 +149,11 @@ flowchart TD
 
 ## 寄生管理器 binder
 
-`requestInjectedManagerBinder` 既返回 manager APK 的文件描述符，又向 `binderList` 塞入管理器 Binder。流程：校验调用方为管理器进程或 `postStartManager` 命中 → `ManagerService.obtainManagerBinder` 注册 `ManagerGuard` → `InstallerVerifier.verifyInstallerSignature` 校验 APK 签名 → 打开 `managerApkPath` 为只读 PFD。
+`openManagerApk` 既返回 manager APK 的文件描述符，又向 `binderList` 塞入管理器 Binder。流程：校验调用方为管理器进程或 `postStartManager` 命中 → `ManagerService.obtainManagerBinder` 注册 `ManagerGuard` → `InstallerVerifier.verifyInstallerSignature` 校验 APK 签名 → 打开 `managerApkPath` 为只读 PFD。
 
 ## 相关
 
 - daemon 端入口见 [daemon-service-impl](./daemon-service-impl)
 - 管理器 binder 来源见 [manager-service-impl](./manager-service-impl)
 - 混淆映射见 [reference/classes/daemon/obfuscation-manager](../daemon/obfuscation-manager)
-- AIDL 契约见 [reference/aidl/ilspapplicationservice](../../aidl/ilspapplicationservice)
+- AIDL 契约见 [reference/aidl/iframeworkservice](../../aidl/iframeworkservice)

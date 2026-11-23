@@ -66,7 +66,7 @@ graph TD
 - 被 [zygisk](./zygisk) 加载：zygisk 的 Kotlin 入口 `Main.forkCommon` 调 `Startup.initXposed` / `Startup.bootstrapXposed`，后者位于本模块。
 - 与 [legacy](./legacy)：定义 `LegacyFrameworkDelegate`，legacy 实现 `LegacyDelegateImpl` 并在 `Startup` 注入；经典 API 的 hook 注册最终路由到本模块的 native 引擎。
 - 与 [native](./native)：`nativebridge` 包的 `native` 方法对应 `HookBridge`/`ResourcesHook` 的 JNI 实现。
-- 与 [daemon](./daemon)：`VectorServiceClient` 经 `ILSPApplicationService` 拉取框架 DEX、模块列表、混淆映射、远程偏好。
+- 与 [daemon](./daemon)：`VectorServiceClient` 经 `IFrameworkService` 拉取框架 DEX、模块列表、混淆映射、远程偏好。
 - 与 [hiddenapi](./hiddenapi)：大量引用 `ActivityThread`/`LoadedApk` 等 hidden 类。
 
 ## 文件清单

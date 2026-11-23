@@ -21,11 +21,11 @@ graph LR
     style ui fill:#143a4a,stroke:#4fb3d8,color:#cfeaff
 ```
 
-Daemon 的 `InjectedModuleService`（`ILSPInjectedModuleService.Stub`）为每个模块包名注册一个 Binder 端点，模块通过它请求远程偏好、打开远程文件、上报状态。
+Daemon 的 `InjectedModuleService`（`IModuleService.Stub`）为每个模块包名注册一个 Binder 端点，模块通过它请求远程偏好、打开远程文件、上报状态。
 
 ## 模块侧：注册回调
 
-通过框架注入的 `ILSPInjectedModuleService` 句柄发请求，最常见的是远程偏好（见 [远程偏好监听](./remote-preference)）：
+通过框架注入的 `IModuleService` 句柄发请求，最常见的是远程偏好（见 [远程偏好监听](./remote-preference)）：
 
 ```kotlin
 // 框架在模块加载时注入 service 句柄
@@ -89,7 +89,7 @@ override fun onUpdate(bundle: Bundle) {
 | 配置实时同步 | 远程偏好 `IRemotePreferenceCallback` | 单向推送 |
 | 模块上报状态 | 写文件 + `openRemoteFile` | 单向拉取 |
 | 触发模块重载 | 管理器禁用→启用模块 | 单向 |
-| 任意 RPC | `ILSPInjectedModuleService` 扩展 | 双向 |
+| 任意 RPC | `IModuleService` 扩展 | 双向 |
 
 ## 相关
 

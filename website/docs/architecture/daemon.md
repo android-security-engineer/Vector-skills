@@ -29,8 +29,8 @@ src/main/
     │   ├── Dex2OatServer.kt     # abstract socket + SCM_RIGHTS FD 回送
     │   └── LogcatMonitor.kt     # native runLogcat + ThreadSafeLRU
     ├── ipc/                  # AIDL 端点（Application/Manager/Module/SystemServer）
-    │   ├── ApplicationService.kt    # per 进程 Binder + DEX/OBF 事务码
-    │   ├── ManagerService.kt        # ILSPManagerService（管理器交互）
+    │   ├── FrameworkService.kt    # per 进程 Binder + DEX/OBF 事务码
+    │   ├── ManagerService.kt        # IManagerService（管理器交互）
     │   ├── ModuleService.kt         # IXposedService 推送（libxposed 模块）
     │   ├── SystemServerService.kt   # serial 代理 + system_server 引导
     │   ├── InjectedModuleService.kt # 远程偏好差分回调
@@ -42,7 +42,7 @@ src/main/
     ├── utils/                # 上下文伪造、签名校验、JNI 桥
     ├── Cli.kt                # 命令行接口定义（CliRequest/CliResponse）
     ├── VectorDaemon.kt       # 主入口与 looper 初始化
-    └── VectorService.kt      # 主 IDaemonService 实现
+    └── VectorService.kt      # 主 IVectorDaemon 实现
 ```
 
 ## 启动序列
@@ -75,7 +75,7 @@ sequenceDiagram
     main->>main: sendToBridge(VectorService, false, retry)
     main->>SM: Os.seteuid(0) 提权
     main->>SS: transact(_VEC, SEND_BINDER, VectorService Binder) ×3 重试
-    Note over SS: BridgeService 截获，缓存 IDaemonService
+    Note over SS: BridgeService 截获，缓存 IVectorDaemon
     SS-->>main: reply.readException() 成功
     main->>SM: Os.seteuid(1000) 回落
     main->>main: 若非 verbose → LogcatMonitor.stopVerbose()
@@ -151,9 +151,9 @@ stateDiagram-v2
 1. 应用查询 `activity` 服务，`system_server` 内的 Zygisk 模块截获。
 2. `system_server` 把应用 UID/PID/进程名和新创建的心跳 `BBinder` 转发给 Daemon。
 3. Daemon 核对 `ConfigCache` 判断应用是否在某已启用模块的作用域内。
-4. 批准则返回 `ApplicationService` binder，由 `system_server` 转交应用。
+4. 批准则返回 `FrameworkService` binder，由 `system_server` 转交应用。
 5. Daemon 把 `DeathRecipient` 链接到心跳 binder，应用进程死亡时自动清理内部跟踪映射。
-6. 应用用 `ApplicationService` binder 拉取自己的模块列表、框架 DEX 和混淆映射。
+6. 应用用 `FrameworkService` binder 拉取自己的模块列表、框架 DEX 和混淆映射。
 
 ### 3. libxposed 模块注入
 

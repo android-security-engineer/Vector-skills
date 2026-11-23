@@ -249,7 +249,7 @@ extern "C" JNIEXPORT jobject JNICALL
 Java_org_matrix_vector_daemon_utils_ObfuscationManager_getSignatures(JNIEnv*, jclass)
 ```
 
-`std::call_once` 把签名表（经 `to_java`）转成 Java `HashMap`，返回全局 ref。Kotlin 端 `ApplicationService` 据此向注入进程下发映射；混淆关闭时 value 回退为 key。
+`std::call_once` 把签名表（经 `to_java`）转成 Java `HashMap`，返回全局 ref。Kotlin 端 `FrameworkService` 据此向注入进程下发映射；混淆关闭时 value 回退为 key。
 
 ### obfuscateDex
 

@@ -25,7 +25,7 @@
 | 📚 [external/apache](./external) | `implementation` | commons-lang 工具 |
 | 🏛️ [hiddenapi/bridge](./hiddenapi) | `implementation` | hidden API 桥接 |
 | 📡 [services/daemon-service](./services) | `implementation` | 实现其 AIDL 接口 |
-| 📡 [services/manager-service](./services) | `implementation` | 实现 `ILSPManagerService` |
+| 📡 [services/manager-service](./services) | `implementation` | 实现 `IManagerService` |
 | 🏛️ [hiddenapi/stubs](./hiddenapi) | `compileOnly` | 编译期桩 |
 | `androidx.annotation` | `compileOnly` | 注解 |
 | `agp.apksig` / `gson` / `picocli` | `implementation` | APK 签名校验、JSON、CLI 解析 |
@@ -37,13 +37,13 @@
 | 类 | 包 | 一句话职责 |
 | :--- | :--- | :--- |
 | `VectorDaemon` | 根 | 入口 `main()`：锁单例、注册代理服务、启动环境守护、注入 binder 到 system_server、`Looper.loop()`。 |
-| `VectorService` | 根 | 主 `IDaemonService` 实现，分发系统上下文、预启动管理器。 |
+| `VectorService` | 根 | 主 `IVectorDaemon` 实现，分发系统上下文、预启动管理器。 |
 | `Cli` | 根 | CLI 命令定义（picocli），经 `CliSocketServer` 接受带 token 命令。 |
 | `DaemonState` | data | 不可变快照容器，IPC 线程无锁读取，变更时后台协程重建并原子交换。 |
 | `Database` / `ModuleDatabase` | data | SQLite schema 与模块表操作。 |
 | `Dex2OatServer` | env | abstract socket 服务，向 [dex2oat](./dex2oat) wrapper 传递原始编译器 FD。 |
 | `LogcatMonitor` | env | 经 native `logcat.cpp` 直接解析系统日志缓冲。 |
-| `ApplicationService` / `ManagerService` / `SystemServerService` | ipc | 各 AIDL 端点实现。 |
+| `FrameworkService` / `ManagerService` / `SystemServerService` | ipc | 各 AIDL 端点实现。 |
 | `ObfuscationManager` | utils | 混淆映射管理（native `obfuscation.cpp` 配合）。 |
 
 ## 构建产物
@@ -63,7 +63,7 @@ graph TD
     DAEMON -->|Dex2OatServer FD| D2O["🔨 dex2oat wrapper"]:::lib
     DAEMON -->|CliSocketServer| CLI["cli 二进制"]:::ext
     ZG["🧬 zygisk"]:::core -->|service.sh 启动| DAEMON
-    APP["🟦 app"]:::ui -->|ILSPManagerService| DAEMON
+    APP["🟦 app"]:::ui -->|IManagerService| DAEMON
     classDef core fill:#0e3a36,stroke:#3dd8c8,color:#bff5ec
     classDef lib fill:#1a2030,stroke:#6b7689,color:#cdd6e3
     classDef sys fill:#1a2030,stroke:#6b7689,color:#cdd6e3
@@ -81,7 +81,7 @@ graph TD
 
 ```mermaid
 graph TD
-    ENTRY["VectorDaemon.kt / VectorService.kt<br/>入口与主 IDaemonService"]:::entry
+    ENTRY["VectorDaemon.kt / VectorService.kt<br/>入口与主 IVectorDaemon"]:::entry
     DATA["data/<br/>状态·数据库·偏好"]:::core
     ENV["env/<br/>socket 服务·进程监控"]:::core
     IPC["ipc/<br/>AIDL 端点"]:::core
@@ -105,10 +105,10 @@ graph TD
 
 | 包 | 关键类/文件 | 职责 |
 | :--- | :--- | :--- |
-| 根 | `VectorDaemon` · `VectorService` · `Cli` | 入口、主 `IDaemonService` 实现、CLI 命令定义 |
+| 根 | `VectorDaemon` · `VectorService` · `Cli` | 入口、主 `IVectorDaemon` 实现、CLI 命令定义 |
 | `data` | `ConfigCache` · `DaemonState` · `Database` · `ModuleDatabase` · `PreferenceStore` · `FileSystem` | 不可变状态缓存、SQLite schema、偏好差分更新 |
 | `env` | `CliSocketServer` · `Dex2OatServer` · `LogcatMonitor` | UNIX domain socket 服务、native 进程监控 |
-| `ipc` | `ApplicationService` · `ManagerService` · `ModuleService` · `SystemServerService` · `InjectedModuleService` · `CliHandler` | AIDL 端点实现 |
+| `ipc` | `FrameworkService` · `ManagerService` · `ModuleService` · `SystemServerService` · `InjectedModuleService` · `CliHandler` | AIDL 端点实现 |
 | `system` | `NotificationManager` · `SystemBinders` · `SystemExtensions` | 系统 binder 代理、通知 UI |
 | `utils` | `FakeContext` · `InstallerVerifier` · `ObfuscationManager` · `Workarounds` | 上下文伪造、签名校验、混淆管理 |
 | `jni` | `dex2oat.cpp` · `logcat.cpp` · `obfuscation.cpp` | native C++ 子系统 |

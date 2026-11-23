@@ -1,8 +1,8 @@
-# 📦 magisk-loader — 安装与更新
+# 📦 magisk-loader — 安装与更新（已并入 zygisk）
 
 `magisk-loader` 不是代码模块，而是 Vector 作为 **Magisk/KernelSU 模块**的安装元数据与更新通道。
 
-> 目录：[`magisk-loader/`](https://github.com/android-security-engineer/Vector-skills/blob/master/magisk-loader/) · 内容：Shell 脚本 + JSON + Markdown
+> 目录：安装脚本 [`zygisk/module/`](https://github.com/android-security-engineer/Vector-skills/tree/master/zygisk/module) · 更新通道 [`zygisk/update.json`](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/update.json) · 更新日志 [`zygisk/changelog.md`](https://github.com/android-security-engineer/Vector-skills/blob/master/zygisk/changelog.md)
 
 ## 它解决什么
 

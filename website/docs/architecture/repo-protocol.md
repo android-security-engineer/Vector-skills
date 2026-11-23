@@ -1,6 +1,6 @@
 # 仓库源协议
 
-> 模块仓库源（repo）是 Vector 在线模块分发的来源。本页基于 [`app/.../repo/RepoLoader.java`](https://github.com/android-security-engineer/Vector-skills/blob/master/app/src/main/java/org/lsposed/manager/repo/RepoLoader.java) 与 `repo/model/` 的数据模型。
+> 模块仓库源（repo）是 Vector 在线模块分发的来源。本页基于 [`manager/.../repository/RepoRepository.kt`](https://github.com/android-security-engineer/Vector-skills/blob/master/manager/src/main/kotlin/org/matrix/vector/manager/data/repository/RepoRepository.kt) 与 `repo/model/` 的数据模型。
 
 ## 数据模型
 
